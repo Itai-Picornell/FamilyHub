@@ -1,0 +1,5 @@
+# pnpm settings (pnpm 11+ moved these out of package.json).
+# Allowlist of packages whose postinstall build scripts may run.
+# vue-demi: pinned by pinia; its postinstall picks Vue 3 helpers at install time.
+allowBuilds:
+  vue-demi: true

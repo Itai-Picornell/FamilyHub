@@ -1,0 +1,76 @@
+# --- macOS ---
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# --- IDEs / editores ---
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.venv/
+venv/
+env/
+dist/
+build/
+
+# uv
+.uv-cache/
+
+# --- Node / frontend ---
+node_modules/
+.pnpm-store/
+.npm/
+.yarn/
+.eslintcache
+.vite/
+
+# Build outputs
+frontend/dist/
+frontend/dev-dist/
+
+# --- Terraform ---
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+.terraform/
+.terraform.lock.hcl
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# --- Secrets / env ---
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# --- Lambda packaging ---
+*.zip
+backend/dist/
+backend/build/
+
+# --- Logs ---
+*.log
+logs/
+
+# ---- Claude ----
+CLAUDE.md
