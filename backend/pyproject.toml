@@ -1,14 +1,12 @@
 [project]
 name = "family-hub-backend"
 version = "0.1.0"
-description = "Family Hub backend — Lambdas (slack-bot, pwa-api, scheduled-tasks) on hexagonal architecture."
+description = "Family Hub backend — Lambdas (slack-bot, pwa-api, scheduled-tasks)."
 requires-python = ">=3.13,<3.14"
 readme = "../README.md"
 authors = [{ name = "Itai Picornell" }]
 license = { text = "Proprietary" }
 
-# Pinned to last-known-good majors. Floors chosen to dodge known CVEs and to
-# guarantee Python 3.13 support. uv.lock holds the exact resolved versions.
 dependencies = [
     "aws-lambda-powertools[parser,tracer]>=3.29.0,<4.0.0",
     "boto3>=1.43.0,<2.0.0",
@@ -21,8 +19,6 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=9.0.0,<10.0.0",
-    "pytest-cov>=7.1.0,<8.0.0",
-    "moto[dynamodb,secretsmanager,s3]>=5.2.0,<6.0.0",
     "ruff>=0.15.0,<1.0.0",
     "mypy>=2.1.0,<3.0.0",
     "types-boto3>=1.43.0,<2.0.0",
@@ -46,24 +42,13 @@ line-length = 100
 src = ["src", "tests"]
 
 [tool.ruff.lint]
+# Reglas básicas para aprender. Añadir más cuando sepamos qué duele.
 select = [
-    "E", "F", "W",   # pycodestyle + pyflakes
+    "E", "F", "W",   # errors / pyflakes / warnings
     "I",             # isort
-    "B",             # bugbear
     "UP",            # pyupgrade
-    "N",             # pep8-naming
-    "SIM",           # simplify
-    "RUF",           # ruff-specific
-    "S",             # bandit (security)
 ]
-ignore = [
-    "E501",          # line length handled by formatter
-    "S101",          # asserts are fine in tests
-    "B024",          # ABCs without abstract methods — scaffolding stubs; lift once real methods land
-]
-
-[tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S"]   # full bandit relaxation for tests
+ignore = ["E501"]    # line length handled by formatter
 
 [tool.ruff.format]
 quote-style = "double"
@@ -71,18 +56,12 @@ indent-style = "space"
 
 [tool.mypy]
 python_version = "3.13"
-strict = true
-warn_unused_ignores = true
-warn_redundant_casts = true
 files = ["src"]
-# mypy 2.0+ defaults: --strict-bytes and --local-partial-types are on.
+disallow_untyped_defs = true
+warn_return_any = true
+warn_unused_ignores = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-addopts = "-ra --strict-markers --strict-config"
-markers = [
-    "unit: fast tests with no external dependencies",
-    "integration: tests using moto / mocked AWS services",
-    "e2e: end-to-end tests hitting real AWS (run manually)",
-]
+addopts = "-ra --strict-markers"

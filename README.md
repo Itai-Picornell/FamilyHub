@@ -11,18 +11,27 @@ notas del hogar.
 
 ```
 family-hub/
-├── backend/        # Python 3.12 + Lambda Powertools, arquitectura hexagonal
+├── backend/        # Python 3.13 + Lambda Powertools
 │   ├── src/
-│   │   ├── domain/         # núcleo puro
-│   │   ├── application/    # casos de uso + puertos
-│   │   ├── infrastructure/ # adaptadores (DynamoDB, Bedrock, Slack, Whisper…)
-│   │   └── handlers/       # entry points de las 3 Lambdas
-│   └── tests/      # unit / integration (moto) / e2e
-├── frontend/       # Vue 3 + Vite + TS + Pinia + TanStack Query + Tailwind
+│   │   ├── shared.py      # settings + clock + secrets + DynamoDB client
+│   │   ├── expenses.py    # un fichero por dominio
+│   │   ├── events.py
+│   │   ├── shopping.py
+│   │   ├── recipes.py
+│   │   ├── notes.py
+│   │   ├── companies.py
+│   │   ├── users.py
+│   │   ├── ai/            # bedrock + tools + orchestrator
+│   │   ├── slack/         # client + signature + Block Kit
+│   │   ├── transcription.py
+│   │   ├── auth.py
+│   │   └── lambdas/       # 3 entry points
+│   └── tests/unit/        # solo donde haya lógica que pueda fallar
+├── frontend/       # Vue 3 + Vite + TS + Pinia + TanStack Query + Tailwind v4
 ├── infra/
 │   └── terraform/static-site/  # S3 + CloudFront + Route 53 (Fase 4)
 ├── docs/           # ADRs y setup manual de AWS
-└── .github/workflows/          # CI/CD con OIDC
+└── .github/workflows/  # CI (deploy se añade en Fase 4 con OIDC)
 ```
 
 ## Puesta en marcha — Fase 0
