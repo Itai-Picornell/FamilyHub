@@ -1,27 +1,45 @@
 # family-hub-scheduled-tasks
 
-Lambda disparada por EventBridge Scheduler. **Stub — implementar en Fase 3.**
+Lambda disparada por EventBridge Scheduler. Manda recordatorios y resúmenes a
+un canal de Slack. No recibe webhooks.
 
-## Configuración en AWS (cuando llegue su momento)
+## Jobs
+
+| Job | Cuándo | Qué hace |
+|---|---|---|
+| `daily_reminder` | Cada día 07:00 (Europe/Madrid) | Eventos pendientes de HOY → canal. Silencio si no hay nada. |
+| `weekly_summary` | Domingo 20:00 (Europe/Madrid) | Gastos últimos 7 días + eventos próximos 7 días → canal. |
+
+Cada schedule de EventBridge invoca la Lambda con `{"job": "<nombre>"}` y el
+handler hace dispatch.
+
+## Configuración en AWS
 
 | Campo | Valor |
 |---|---|
 | **Runtime** | Python 3.13 |
 | **Architecture** | arm64 |
 | **Handler** | `lambda_function.lambda_handler` |
-| **Trigger** | EventBridge Scheduler con 3 schedules distintos |
-| **Memory** | 512 MB |
+| **Memory** | 256 MB |
 | **Timeout** | 30 sec |
+| **Execution role** | `family-hub-scheduled-tasks-role` |
 
-### Schedules de EventBridge
+### Variables de entorno
 
-| Job | Cron | Hora local (España) |
-|---|---|---|
-| `weekly_summary` | `cron(0 19 ? * SUN *)` (UTC) | Dom 20:00 |
-| `detect_anomalies` | `cron(0 8 * * ? *)` (UTC) | Diario 09:00 |
-| `refresh_predictions` | `cron(0 5 1 * ? *)` (UTC) | Día 1 cada mes 06:00 |
+| Key | Value |
+|---|---|
+| `HOUSEHOLD_ID` | `default` |
+| `LOG_LEVEL` | `INFO` |
+| `SLACK_CHANNEL_ID` | ID del canal destino (ej. `C0123ABC...`) |
 
-Cada schedule invoca la Lambda con `{"job": "<nombre>"}`. El handler hace dispatch interno.
+### EventBridge Scheduler (2 schedules)
+
+| Nombre | ScheduleExpression | Timezone | Payload |
+|---|---|---|---|
+| `family-hub-daily-reminder` | `cron(0 7 * * ? *)` | `Europe/Madrid` | `{"job": "daily_reminder"}` |
+| `family-hub-weekly-summary` | `cron(0 20 ? * SUN *)` | `Europe/Madrid` | `{"job": "weekly_summary"}` |
+
+El timezone se ajusta solo al cambio verano/invierno.
 
 ## Desplegar
 
@@ -30,4 +48,9 @@ cd lambdas/family-hub-scheduled-tasks
 zip lambda.zip lambda_function.py
 ```
 
-Subir el zip a la función desde la consola.
+Solo usa stdlib + boto3 (preinstalado). El zip es un único archivo.
+
+## Tablas DynamoDB (solo lectura)
+
+- `family-hub-expenses`
+- `family-hub-events`
