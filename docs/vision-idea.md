@@ -1,6 +1,8 @@
-# Idea futura — Visión / fotos en el bot
+# Visión / fotos en el bot
 
-> Estado: **idea aparcada**. Decidir bien antes de implementar (Fase 6).
+> Estado: **decidido — Claude vision (Bedrock)**. Textract descartado por coste
+> (~$0.10/ticket vs ~$0.002 con Claude) y por ser un servicio extra con post-proceso.
+> Claude vision ya es AWS (Bedrock), 50x más barato y se integra con el tool use existente.
 
 ## Qué queremos
 

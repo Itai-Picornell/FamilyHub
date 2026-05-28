@@ -1,0 +1,47 @@
+name: Deploy Lambdas
+
+# Despliega las Lambdas cuando se hace push a main tocando lambdas/.
+# Autenticación con OIDC (sin claves AWS en GitHub).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "lambdas/**"
+      - ".github/workflows/deploy-lambdas.yml"
+  workflow_dispatch: {}  # permite lanzarlo a mano desde la pestaña Actions
+
+permissions:
+  id-token: write # necesario para OIDC
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # Solo las Lambdas que ya existen en AWS. pwa-api se añadirá en Fase 5.
+        lambda:
+          - family-hub-slack-bot
+          - family-hub-scheduled-tasks
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Package ${{ matrix.lambda }}
+        run: |
+          cd "lambdas/${{ matrix.lambda }}"
+          zip -r lambda.zip ./*.py
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: eu-south-2
+
+      - name: Deploy ${{ matrix.lambda }}
+        run: |
+          aws lambda update-function-code \
+            --function-name "${{ matrix.lambda }}" \
+            --zip-file "fileb://lambdas/${{ matrix.lambda }}/lambda.zip" \
+            --region eu-south-2 \
+            --publish

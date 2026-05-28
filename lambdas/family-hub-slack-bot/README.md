@@ -55,6 +55,17 @@ Consola Lambda → **Code** → **Upload from** → **.zip file** → `lambda.zi
 Solo usa stdlib + boto3 (preinstalado en Lambda), así que el zip no lleva
 dependencias externas.
 
+## Visión (tickets con foto)
+
+Si el usuario adjunta una foto de ticket en Slack, la Lambda la descarga
+(`files:read`), la manda a Claude como bloque de imagen y Claude extrae el
+gasto y lo registra con `register_expense`. Requiere el scope **`files:read`**
+en la Slack App.
+
+## Scopes de Slack necesarios
+
+`chat:write`, `im:history`, `im:read`, `im:write`, `app_mentions:read`, `files:read`.
+
 ## Tablas DynamoDB que usa
 
 - `family-hub-expenses` (gastos)

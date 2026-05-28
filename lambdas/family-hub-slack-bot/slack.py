@@ -55,6 +55,20 @@ def verify_signature(headers: dict[str, str], body: str) -> bool:
     return hmac.compare_digest(expected, signature)
 
 
+def download_file(url_private: str) -> bytes:
+    """Download a Slack file from its url_private, authenticated with the bot token.
+
+    Slack file URLs are private; they require the bot token in the Authorization
+    header. Used to fetch image uploads (e.g. receipt photos).
+    """
+    request = urllib.request.Request(
+        url_private,
+        headers={"Authorization": f"Bearer {bot_token()}"},
+    )
+    with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:  # noqa: S310
+        return bytes(response.read())
+
+
 def to_slack_mrkdwn(text: str) -> str:
     """Convert common Markdown to Slack mrkdwn so messages render cleanly.
 

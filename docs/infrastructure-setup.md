@@ -195,9 +195,22 @@ Policy adjunta: `family-hub-dev-policy` (DynamoDB + SSM + KMS + Bedrock + STS).
 **Trust:** `lambda.amazonaws.com` (solo el servicio Lambda puede asumirlo).
 **Policy adjunta:** `family-hub-slack-bot-policy`.
 
+#### `family-hub-scheduled-tasks-role` (✓ creado)
+Trust: `lambda.amazonaws.com`. Policy: `family-hub-scheduled-tasks-policy`
+(Logs + SSM GetParameter + KMS Decrypt + DynamoDB Query/GetItem solo lectura).
+
+#### `family-hub-github-oidc-role` (✓ creado)
+**ARN:** `arn:aws:iam::<ACCOUNT_ID>:role/family-hub-github-oidc-role`
+**Trust:** Web identity `token.actions.githubusercontent.com`, condicionado a
+`repo:Itai-Picornell/FamilyHub:ref:refs/heads/main`.
+**Policy:** `family-hub-github-deploy-policy` (solo `lambda:UpdateFunctionCode` +
+`lambda:GetFunction` sobre `family-hub-*`).
+Usado por el workflow `.github/workflows/deploy-lambdas.yml`.
+
 #### `family-hub-pwa-api-role` (pendiente — Fase 5)
-#### `family-hub-scheduled-tasks-role` (pendiente — Fase 3)
-#### `family-hub-github-oidc-role` (pendiente — Fase 4, CI/CD deploys)
+
+### OIDC Identity Provider (✓ creado)
+`token.actions.githubusercontent.com`, audience `sts.amazonaws.com`. Para GitHub Actions.
 
 ### Policies
 

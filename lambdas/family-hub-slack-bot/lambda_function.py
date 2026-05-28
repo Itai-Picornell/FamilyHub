@@ -12,6 +12,7 @@ Handler: lambda_function.lambda_handler
 Runtime: Python 3.13 (arm64)
 """
 
+import base64
 import json
 import logging
 import os
@@ -78,6 +79,12 @@ Gestionas el hogar: GASTOS, EVENTOS del calendario, LISTA DE LA COMPRA y NOTAS.
 - list_notes: listar o buscar notas (con 'query' para filtrar).
 - delete_note (usa list_notes si no tienes el id).
 
+== TICKETS (FOTOS) ==
+Si el usuario adjunta la foto de un ticket o recibo de compra, LÉELO y extrae:
+importe total, tienda/vendor, fecha y la categoría más adecuada. Luego regístralo
+con register_expense. Si algo no se lee con claridad (p.ej. el total), pregunta
+antes de inventar. Confirma lo que has registrado.
+
 == FECHAS ==
 Calcula siempre fechas concretas ISO (YYYY-MM-DD) a partir de "el martes",
 "mañana", "los últimos 3 días", "este mes", "entre el 13 y el 25".
@@ -136,15 +143,40 @@ def _extract_text(content_blocks: list[dict[str, Any]]) -> str:
 
 
 def run_conversation(
-    user_text: str, user_id: str, history: list[dict[str, Any]]
+    user_text: str,
+    user_id: str,
+    history: list[dict[str, Any]],
+    image: dict[str, str] | None = None,
 ) -> tuple[str, list[dict[str, Any]]]:
-    """Multi-turn tool use loop with prior history. Returns (reply, new_history)."""
-    messages: list[dict[str, Any]] = [*history, {"role": "user", "content": user_text}]
+    """Multi-turn tool use loop with prior history. Returns (reply, new_history).
+
+    If `image` is given (a receipt photo), the current user turn includes an
+    image block so Claude can read it. The saved history keeps only text (a
+    placeholder for the image) to stay compact and cheap.
+    """
+    if image:
+        user_content: Any = [
+            {
+                "type": "image",
+                "source": {
+                    "type": "base64",
+                    "media_type": image["media_type"],
+                    "data": image["data"],
+                },
+            },
+            {"type": "text", "text": user_text or "Extrae y registra el gasto de este ticket."},
+        ]
+        history_text = user_text or "[ticket adjunto]"
+    else:
+        user_content = user_text
+        history_text = user_text
+
+    messages: list[dict[str, Any]] = [*history, {"role": "user", "content": user_content}]
 
     def _history_with_reply(reply: str) -> list[dict[str, Any]]:
         return [
             *history,
-            {"role": "user", "content": user_text},
+            {"role": "user", "content": history_text},
             {"role": "assistant", "content": reply},
         ]
 
@@ -172,6 +204,21 @@ def run_conversation(
 
     reply = "He dado demasiados pasos sin terminar. ¿Puedes reformularlo más simple?"
     return reply, _history_with_reply(reply)
+
+
+# --- Image handling ----------------------------------------------------------
+
+
+def _extract_image(slack_event: dict[str, Any]) -> dict[str, str] | None:
+    """If the message has an image attachment, download it and return it
+    base64-encoded for Claude. Returns None if there's no image."""
+    for f in slack_event.get("files", []):
+        mimetype = f.get("mimetype", "")
+        url = f.get("url_private")
+        if mimetype.startswith("image/") and url:
+            raw = slack.download_file(url)
+            return {"media_type": mimetype, "data": base64.b64encode(raw).decode()}
+    return None
 
 
 # --- Lambda handler ----------------------------------------------------------
@@ -207,12 +254,18 @@ def lambda_handler(event: dict[str, Any], context: object) -> dict[str, Any]:
             channel: str = slack_event.get("channel", "")
             user_text: str = slack_event.get("text", "")[:MAX_USER_MESSAGE_CHARS]
             user_id: str = slack_event.get("user", "unknown")
+            image = _extract_image(slack_event)
 
-            logger.info("Processing message from %s: %s", user_id, user_text)
+            logger.info(
+                "Processing message from %s (image=%s): %s",
+                user_id,
+                bool(image),
+                user_text,
+            )
 
             try:
                 history = conversation.load(channel)
-                reply, new_history = run_conversation(user_text, user_id, history)
+                reply, new_history = run_conversation(user_text, user_id, history, image)
                 conversation.save(channel, new_history)
             except Exception as exc:
                 logger.exception("Error processing message")
