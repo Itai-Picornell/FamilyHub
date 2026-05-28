@@ -1,0 +1,223 @@
+"""
+Family Hub - Slack Bot Lambda (entry point).
+
+Slack webhook → HMAC verify → Claude (Bedrock) tool-use loop → reply to Slack,
+with per-channel conversation memory.
+
+This file is the "glue": the Bedrock loop, the tool dispatcher and the handler.
+Each domain (expenses, events) lives in its own module and exposes TOOLS +
+execute(). Adding a domain = new module + two lines here.
+
+Handler: lambda_function.lambda_handler
+Runtime: Python 3.13 (arm64)
+"""
+
+import json
+import logging
+import os
+from datetime import date
+from typing import Any
+
+import conversation
+import events
+import expenses
+import notes
+import shopping
+import slack
+from shared import bedrock_client
+
+logger = logging.getLogger()
+logger.setLevel(os.environ.get("LOG_LEVEL", "INFO"))
+
+# --- Bedrock config ----------------------------------------------------------
+
+BEDROCK_MODEL_ID = "eu.anthropic.claude-haiku-4-5-20251001-v1:0"
+BEDROCK_MAX_TOKENS = 1024
+BEDROCK_TEMPERATURE = 0.3
+BEDROCK_ANTHROPIC_VERSION = "bedrock-2023-05-31"
+MAX_TOOL_ITERATIONS = 3  # max Bedrock round trips per user message
+MAX_USER_MESSAGE_CHARS = 2000
+
+# All tools available to Claude = the union of every domain's tools.
+ALL_TOOLS: list[dict[str, Any]] = [
+    *expenses.TOOLS,
+    *events.TOOLS,
+    *shopping.TOOLS,
+    *notes.TOOLS,
+]
+
+# Domains the dispatcher tries, in order.
+DOMAINS = (expenses, events, shopping, notes)
+
+SYSTEM_PROMPT_TEMPLATE = """Eres "Bot Casa", el asistente familiar de los Picornell.
+Hablas siempre en castellano, con tono cercano y directo, sin abusar de emojis.
+
+Gestionas el hogar: GASTOS, EVENTOS del calendario, LISTA DE LA COMPRA y NOTAS.
+
+== GASTOS ==
+- register_expense: cuando el usuario reporte una compra o pago realizado.
+  Importe SIEMPRE en céntimos enteros (6€ = 600). Si no hay fecha, usa HOY.
+- query_expenses: consultar gastos en un rango de fechas, opcionalmente por
+  categoría. Tras consultar, RESUME: total y desglose.
+- delete_expense: borrar un gasto por id+fecha (usa query_expenses si no tienes el id).
+
+== EVENTOS ==
+- register_event: cita, cumpleaños, venida de un proveedor, recordatorio, plan.
+  event_type del conjunto cerrado ("cumpleaños"→"cumpleanos"). Coste previsto →
+  expected_cost_cents.
+- query_events: "¿qué tengo esta semana?", "¿qué pendientes hay?".
+- mark_event_done / delete_event (usa query_events si no tienes el id).
+
+== LISTA DE LA COMPRA ==
+- add_shopping_item: añadir un artículo (con cantidad opcional).
+- list_shopping: ver la lista (pendientes por defecto).
+- mark_shopping_bought / remove_shopping_item (usa list_shopping si no tienes el id).
+
+== NOTAS ==
+- add_note: guardar una nota compartida.
+- list_notes: listar o buscar notas (con 'query' para filtrar).
+- delete_note (usa list_notes si no tienes el id).
+
+== FECHAS ==
+Calcula siempre fechas concretas ISO (YYYY-MM-DD) a partir de "el martes",
+"mañana", "los últimos 3 días", "este mes", "entre el 13 y el 25".
+
+== FORMATO (IMPORTANTE) ==
+Responde en formato Slack (mrkdwn), NO Markdown normal:
+- Negrita con UN solo asterisco: *así* (nunca **así**).
+- Cursiva con _guiones bajos_.
+- Listas con viñetas "• " o guiones "- ".
+- NO uses encabezados (#) ni tablas Markdown.
+
+Si falta información crítica, pregunta antes de actuar.
+Si el mensaje no trata de estos temas, responde de forma natural y útil.
+
+La fecha de hoy es: {today_iso}.
+"""
+
+
+# --- Tool dispatcher ---------------------------------------------------------
+
+
+def execute_tool(name: str, args: dict[str, Any], user_id: str) -> dict[str, Any]:
+    """Route a tool call to the domain that owns it."""
+    for domain in DOMAINS:
+        result = domain.execute(name, args, user_id)
+        if result is not None:
+            return result
+    logger.warning("Unknown tool requested by Claude: %s", name)
+    return {"error": f"unknown tool {name}"}
+
+
+# --- Bedrock + tool use loop -------------------------------------------------
+
+
+def call_claude(messages: list[dict[str, Any]]) -> dict[str, Any]:
+    """Single Bedrock call with the full message history and all tools."""
+    request_body = {
+        "anthropic_version": BEDROCK_ANTHROPIC_VERSION,
+        "max_tokens": BEDROCK_MAX_TOKENS,
+        "temperature": BEDROCK_TEMPERATURE,
+        "system": SYSTEM_PROMPT_TEMPLATE.format(today_iso=date.today().isoformat()),
+        "messages": messages,
+        "tools": ALL_TOOLS,
+    }
+    response = bedrock_client().invoke_model(
+        modelId=BEDROCK_MODEL_ID,
+        body=json.dumps(request_body),
+        contentType="application/json",
+    )
+    return json.loads(response["body"].read())
+
+
+def _extract_text(content_blocks: list[dict[str, Any]]) -> str:
+    parts = [b.get("text", "") for b in content_blocks if b.get("type") == "text"]
+    return "\n".join(p for p in parts if p) or "(sin respuesta)"
+
+
+def run_conversation(
+    user_text: str, user_id: str, history: list[dict[str, Any]]
+) -> tuple[str, list[dict[str, Any]]]:
+    """Multi-turn tool use loop with prior history. Returns (reply, new_history)."""
+    messages: list[dict[str, Any]] = [*history, {"role": "user", "content": user_text}]
+
+    def _history_with_reply(reply: str) -> list[dict[str, Any]]:
+        return [
+            *history,
+            {"role": "user", "content": user_text},
+            {"role": "assistant", "content": reply},
+        ]
+
+    for _ in range(MAX_TOOL_ITERATIONS):
+        response = call_claude(messages)
+        content_blocks = response.get("content", [])
+        messages.append({"role": "assistant", "content": content_blocks})
+
+        if response.get("stop_reason") != "tool_use":
+            reply = _extract_text(content_blocks)
+            return reply, _history_with_reply(reply)
+
+        tool_results: list[dict[str, Any]] = []
+        for block in content_blocks:
+            if block.get("type") == "tool_use":
+                result = execute_tool(block["name"], block.get("input", {}), user_id)
+                tool_results.append(
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": block["id"],
+                        "content": json.dumps(result, ensure_ascii=False),
+                    }
+                )
+        messages.append({"role": "user", "content": tool_results})
+
+    reply = "He dado demasiados pasos sin terminar. ¿Puedes reformularlo más simple?"
+    return reply, _history_with_reply(reply)
+
+
+# --- Lambda handler ----------------------------------------------------------
+
+
+def lambda_handler(event: dict[str, Any], context: object) -> dict[str, Any]:
+    """Entry point — Slack → HMAC → Claude tool loop → reply to Slack."""
+    headers = {k.lower(): v for k, v in event.get("headers", {}).items()}
+    body: str = event.get("body", "")
+
+    if not slack.verify_signature(headers, body):
+        logger.warning("Slack signature verification failed")
+        return {"statusCode": 401, "body": "invalid signature"}
+
+    # Slack retries if it doesn't get a 200 within 3s; our loop can take longer.
+    # Drop retries so we don't process the same message twice.
+    if headers.get("x-slack-retry-num"):
+        logger.info("Ignoring Slack retry #%s", headers["x-slack-retry-num"])
+        return {"statusCode": 200, "body": ""}
+
+    payload: dict[str, Any] = json.loads(body)
+
+    if payload.get("type") == "url_verification":
+        return {
+            "statusCode": 200,
+            "headers": {"Content-Type": "text/plain"},
+            "body": payload.get("challenge", ""),
+        }
+
+    if payload.get("type") == "event_callback":
+        slack_event: dict[str, Any] = payload.get("event", {})
+        if slack_event.get("type") == "message" and "bot_id" not in slack_event:
+            channel: str = slack_event.get("channel", "")
+            user_text: str = slack_event.get("text", "")[:MAX_USER_MESSAGE_CHARS]
+            user_id: str = slack_event.get("user", "unknown")
+
+            logger.info("Processing message from %s: %s", user_id, user_text)
+
+            try:
+                history = conversation.load(channel)
+                reply, new_history = run_conversation(user_text, user_id, history)
+                conversation.save(channel, new_history)
+            except Exception as exc:
+                logger.exception("Error processing message")
+                reply = f"Algo ha fallado por dentro: {exc}"
+
+            slack.send_message(channel, reply)
+
+    return {"statusCode": 200, "body": ""}

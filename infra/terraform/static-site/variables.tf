@@ -20,3 +20,12 @@ variable "bucket_name" {
   description = "S3 bucket name for the PWA assets."
   default     = "family-hub-frontend"
 }
+
+variable "acm_certificate_arn" {
+  type        = string
+  description = <<-EOT
+    ARN of the existing ACM certificate covering *.itaipicornell.com.
+    MUST be in us-east-1 (CloudFront restriction). No certificate is created
+    by this module — we reuse the wildcard cert that already exists.
+  EOT
+}
