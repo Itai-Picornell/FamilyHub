@@ -5,6 +5,11 @@ import { VitePWA } from "vite-plugin-pwa";
 import path from "node:path";
 
 export default defineConfig({
+  // amazon-cognito-identity-js references the Node `global`; map it to the
+  // browser's globalThis so the SDK runs in the SPA.
+  define: {
+    global: "globalThis",
+  },
   plugins: [
     vue(),
     tailwindcss(),

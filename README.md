@@ -2,7 +2,7 @@
 
 > Serverless family assistant on AWS. A conversational Slack bot (text, photos and
 > — soon — voice) powered by Amazon Bedrock with tool use, plus an installable Vue 3
-> PWA, designed with least-privilege security and a frugal-computing mindset (~2 €/month).
+> PWA.
 
 [![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Vue.js](https://img.shields.io/badge/Vue.js-3-4FC08D?logo=vue.js&logoColor=white)](https://vuejs.org/)
@@ -79,14 +79,16 @@ graph TB
 
     subgraph "Entry"
         APIGW[API Gateway HTTP API]
+        APIGW2[API Gateway HTTP API<br/>Cognito JWT authorizer]
         EVB[EventBridge Scheduler]
         CF[CloudFront + Route 53]
+        COG[Cognito User Pool]
     end
 
     subgraph "Compute (AWS Lambda, Python 3.13 arm64)"
         BOT[family-hub-slack-bot]
         SCHED[family-hub-scheduled-tasks]
-        PWAAPI[family-hub-pwa-api<br/>planned]
+        PWAAPI[family-hub-pwa-api]
     end
 
     subgraph "AI"
@@ -116,7 +118,9 @@ graph TB
 
     WEB --> CF
     CF --> S3[(S3 private<br/>PWA bundle)]
-    WEB -.planned.-> PWAAPI -.-> EXP
+    WEB --> COG
+    WEB -->|Bearer JWT| APIGW2 --> PWAAPI
+    PWAAPI --> EXP & EVT & SHO & NOT
 
     BOT -.logs.-> CW[CloudWatch Logs]
     SCHED -.logs.-> CW
@@ -203,8 +207,12 @@ Hosting is provisioned with **Terraform** (`infra/terraform/static-site/`):
 - **Origin Access Control** so only CloudFront can read the bucket.
 - **Route 53** A-alias → `casa.itaipicornell.com`.
 
-> The PWA currently renders mock data. The `family-hub-pwa-api` Lambda (Cognito-secured
-> REST API serving real data) is the next milestone.
+CloudFront serves only the static bundle. The PWA is gated by **Amazon Cognito**
+(User Pool, SRP, no Hosted UI, no self sign-up): the auth store restores the
+session before mount and **calls the `family-hub-pwa-api` HTTP API directly**,
+attaching a fresh, auto-refreshed JWT (`Authorization: Bearer`) to every request.
+API Gateway validates it with a **Cognito JWT authorizer** and CORS allows the web
+origin; the Lambda then reads/writes real data in DynamoDB.
 
 ---
 
@@ -308,17 +316,16 @@ family-hub/
 │   │   ├── shopping.py              Shopping list domain
 │   │   └── notes.py                 Notes domain
 │   ├── family-hub-scheduled-tasks/  Daily reminder + weekly summary (EventBridge)
-│   └── family-hub-pwa-api/          REST API for the PWA (planned)
+│   └── family-hub-pwa-api/          REST API for the PWA (Cognito JWT authorizer)
 │
 ├── frontend/                        Vue 3 PWA
 │   └── src/
-│       ├── components/              BalanceCard, CategoryDonut, Sparkline,
+│       ├── components/              BalanceCard, CategoryDonut, Sparkline, AsyncBlock,
 │       │                            CategoryIcon, DateChip, StatTile, AppCard,
 │       │                            SideNav, BottomNav, FabButton
-│       ├── views/                   Dashboard, Expenses, Calendar, Shopping, Notes
-│       ├── stores/                  Pinia (theme)
-│       ├── lib/                     format, categories (colors + icons), nav
-│       ├── data/                    mock data (until pwa-api is live)
+│       ├── views/                   Dashboard, Expenses, Calendar, Shopping, Notes, Login
+│       ├── stores/                  Pinia (theme, auth)
+│       ├── lib/                     api, queries (TanStack), cognito, format, categories, nav
 │       └── types/                   shared TS types
 │
 ├── infra/terraform/static-site/     S3 + CloudFront + Route 53 (hosting)
@@ -362,9 +369,9 @@ Budget alert guards against surprises.
 | Conversation memory + receipt vision | ✅ Live |
 | Scheduled reminders & weekly summary | ✅ Live |
 | Static-site hosting (Terraform) | ✅ Live |
-| PWA UI (mock data) | ✅ Live |
+| PWA UI + Cognito login | ✅ Live |
+| `pwa-api` (read + quick-add) wired to the PWA via TanStack Query | ✅ Code complete |
 | CI/CD (OIDC, lambdas) | ✅ Live |
-| `pwa-api` + Cognito auth (real data in the PWA) | 🔜 Planned |
 | Voice notes (OpenAI Whisper) | 🔜 Planned |
 | Spending anomalies & predictions | 🔜 Planned |
 

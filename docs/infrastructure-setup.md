@@ -33,7 +33,15 @@ URL: `https://casa.itaipicornell.com`. El estado de Terraform es **local**
 - `family-hub` con policy `family-hub-operator-policy` (DynamoDB + SSM + KMS +
   Bedrock + S3/CloudFront/Route53/ACM para Terraform). Sustituyó a `family-hub-dev`.
 
-## Cognito User Pool — `family-hub-cognito-pool`
+## Cognito User Pool — `family-hub-cognito-pool` (✓ creado)
+
+- **User Pool ID:** `eu-south-2_DF1B9hJXL`
+- **App client (`family-hub-pwa`) ID:** `2l8u1ndml1ggfikq93g4d43hqc` (public, sin secret)
+- **ARN:** `arn:aws:cognito-idp:eu-south-2:<ACCOUNT_ID>:userpool/eu-south-2_DF1B9hJXL`
+- **Sign-in:** email · **Self-registration:** deshabilitado (usuarios creados por admin)
+- **MFA:** off · **Auth flow:** SRP + refresh token
+- El Pool ID y el Client ID son **públicos** (se incrustan en el bundle de la PWA).
+  El ARN se usará en el JWT authorizer de API Gateway para `pwa-api`.
 
 ## DynamoDB
 
@@ -222,11 +230,16 @@ Trust: `lambda.amazonaws.com`. Policy: `family-hub-scheduled-tasks-policy`
 **ARN:** `arn:aws:iam::<ACCOUNT_ID>:role/family-hub-github-oidc-role`
 **Trust:** Web identity `token.actions.githubusercontent.com`, condicionado a
 `repo:Itai-Picornell/FamilyHub:ref:refs/heads/main`.
-**Policy:** `family-hub-github-deploy-policy` (solo `lambda:UpdateFunctionCode` +
-`lambda:GetFunction` sobre `family-hub-*`).
-Usado por el workflow `.github/workflows/deploy-lambdas.yml`.
+**Policy:** `family-hub-github-deploy-policy`:
+- `lambda:UpdateFunctionCode` + `lambda:GetFunction` sobre `family-hub-*` (deploy de las 3 Lambdas, incluida `pwa-api`).
+- `s3:ListBucket` sobre `family-hub-bucket-frontend` y `s3:PutObject|DeleteObject` sobre `.../*` (sync del build).
+- `cloudfront:CreateInvalidation` sobre la distribución `E22O5CTK85F7JP` (invalidar caché tras desplegar).
 
-#### `family-hub-pwa-api-role` (pendiente — Fase 5)
+Usado por `.github/workflows/deploy-lambdas.yml` (Lambdas) y `frontend-ci.yml` (build + S3 + invalidación).
+
+#### `family-hub-pwa-api-role` (✓ creado)
+Rol de la Lambda `family-hub-pwa-api`. `dynamodb:Query` sobre las 4 tablas de dominio,
+`dynamodb:PutItem` sobre events/shopping/notes, y logs de la función.
 
 ### OIDC Identity Provider (✓ creado)
 `token.actions.githubusercontent.com`, audience `sts.amazonaws.com`. Para GitHub Actions.
@@ -250,7 +263,83 @@ Permisos mínimos de la Lambda slack-bot:
 - `family-hub-pwa-api`
 - `family-hub-scheduled-tasks`
 
-## API Gateway HTTP API
+## IAM role — `family-hub-pwa-api-role` (pendiente de crear)
+
+Rol dedicado de la Lambda `family-hub-pwa-api` (un rol por Lambda, sin compartir).
+Least-privilege: **lectura** de las 4 tablas que consume y **escritura** solo en las
+3 donde la PWA permite altas rápidas (compra, notas, eventos). Los gastos son
+solo lectura desde la web (se registran por Slack/visión).
+
+- Trust: `lambda.amazonaws.com`
+- Permisos:
+  - `dynamodb:Query` sobre `family-hub-expenses`, `family-hub-events`, `family-hub-shopping`, `family-hub-notes`
+  - `dynamodb:PutItem` sobre `family-hub-events`, `family-hub-shopping`, `family-hub-notes`
+  - Logs: `logs:CreateLogGroup|CreateLogStream|PutLogEvents` sobre el log group de la función
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadDomainTables",
+      "Effect": "Allow",
+      "Action": "dynamodb:Query",
+      "Resource": [
+        "arn:aws:dynamodb:eu-south-2:<ACCOUNT_ID>:table/family-hub-expenses",
+        "arn:aws:dynamodb:eu-south-2:<ACCOUNT_ID>:table/family-hub-events",
+        "arn:aws:dynamodb:eu-south-2:<ACCOUNT_ID>:table/family-hub-shopping",
+        "arn:aws:dynamodb:eu-south-2:<ACCOUNT_ID>:table/family-hub-notes"
+      ]
+    },
+    {
+      "Sid": "WriteQuickAddTables",
+      "Effect": "Allow",
+      "Action": "dynamodb:PutItem",
+      "Resource": [
+        "arn:aws:dynamodb:eu-south-2:<ACCOUNT_ID>:table/family-hub-events",
+        "arn:aws:dynamodb:eu-south-2:<ACCOUNT_ID>:table/family-hub-shopping",
+        "arn:aws:dynamodb:eu-south-2:<ACCOUNT_ID>:table/family-hub-notes"
+      ]
+    },
+    {
+      "Sid": "Logs",
+      "Effect": "Allow",
+      "Action": ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
+      "Resource": "arn:aws:logs:eu-south-2:<ACCOUNT_ID>:log-group:/aws/lambda/family-hub-pwa-api:*"
+    }
+  ]
+}
+```
+
+## API Gateway HTTP API — `family-hub-pwa-api` (pendiente de crear)
+
+HTTP API **independiente** de la del slack-bot (auth distinta: aquí JWT de Cognito;
+en Slack, HMAC dentro del Lambda). La consume la PWA.
+
+- Integración: Lambda proxy (payload v2.0) → `family-hub-pwa-api`
+- Rutas: `GET /{proxy+}` y `POST /{proxy+}` (el Lambda enruta internamente). **No usar `ANY`**:
+  cubriría `OPTIONS` y el preflight de CORS pasaría por el authorizer (401). Sin ruta
+  `OPTIONS`, API Gateway auto-responde el preflight (204).
+- **Authorizer JWT (Cognito):**
+  - Identity source: `$request.header.Authorization`
+  - Issuer: `https://cognito-idp.eu-south-2.amazonaws.com/eu-south-2_DF1B9hJXL`
+  - Audience: `2l8u1ndml1ggfikq93g4d43hqc` (app client de la PWA)
+  - Adjuntado a las rutas `GET /{proxy+}` y `POST /{proxy+}`
+- Stage: `$default` con auto-deploy
+- **CORS** (la PWA llama directa a la API → cross-origin):
+  - Allow origins: `https://casa.itaipicornell.com`, `http://localhost:5173` (dev)
+  - Allow methods: `GET`, `POST`, `OPTIONS`
+  - Allow headers: `authorization`, `content-type`
+  - Max age: 600
+  - (HTTP API responde el preflight `OPTIONS` automáticamente, sin pasar por el authorizer ni la Lambda.)
+- Invoke URL (rellenar tras crear): `https://________.execute-api.eu-south-2.amazonaws.com`
+  → va al frontend en `VITE_API_BASE_URL`.
+
+> **Patrón elegido: la PWA llama a API Gateway directamente** (no a través de CloudFront).
+> Tras el login en Cognito, el navegador manda el JWT en `Authorization: Bearer` al
+> authorizer de la API. CloudFront sigue sirviendo SOLO los ficheros estáticos de la web.
+> (Alternativa descartada: enrutar `/api/*` por CloudFront para evitar CORS y ocultar la
+> URL; más piezas en Terraform para una ventaja pequeña en una app familiar.)
 
 ## EventBridge Scheduler
 

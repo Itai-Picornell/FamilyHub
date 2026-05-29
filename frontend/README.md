@@ -9,8 +9,9 @@ See the [root README](../README.md) for the full architecture.
 
 - **Vue 3** (Composition API, `<script setup>`) + **TypeScript**
 - **Vite 8** + **vite-plugin-pwa** (installable, service worker)
-- **Pinia** — UI state (theme) · **TanStack Query** — server state (API phase)
+- **Pinia** — UI state (theme, auth) · **TanStack Query** — server state (API phase)
 - **Tailwind CSS 4** — CSS-first design tokens (teal accent, cherry/green semantics)
+- **amazon-cognito-identity-js** — SRP auth against the Cognito User Pool
 - **lucide-vue-next** icons · **Inter** font (bundled, no CDN)
 
 ## Design system
@@ -34,6 +35,21 @@ Views: Dashboard, Expenses, Calendar, Shopping, Notes.
 
 > Data is currently **mock** (`src/data/mock.ts`). It will be replaced by TanStack
 > Query calls to `family-hub-pwa-api` once that Lambda is live.
+
+## Authentication
+
+The PWA is gated by **Amazon Cognito** (User Pool, SRP flow — no Hosted UI). There is
+no self sign-up: family members are created by an admin in the console and set their
+own password on first login (`NEW_PASSWORD_REQUIRED` challenge, handled in `LoginView`).
+
+- `src/lib/cognito.ts` — thin wrapper over `amazon-cognito-identity-js`
+  (`signIn`, `completeNewPassword`, `restoreSession`, `getIdToken`, `signOut`).
+- `src/stores/auth.ts` — Pinia store; `restore()` runs before mount, `freshIdToken()`
+  returns an auto-refreshed JWT for the API's `Authorization` header.
+- `src/router` — a `beforeEach` guard redirects unauthenticated users to `/login`.
+
+Config is read from `.env` (`VITE_COGNITO_*`). These IDs are **public by design**
+(they ship in the bundle) — they are not secrets. Copy `.env.example` to `.env`.
 
 ## Commands
 

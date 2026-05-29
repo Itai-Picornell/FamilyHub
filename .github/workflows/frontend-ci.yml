@@ -1,4 +1,7 @@
-name: Frontend CI
+name: Frontend CI/CD
+
+# PRs: typecheck + build only. Push to main: also deploy to S3 + invalidate
+# CloudFront. Auth via OIDC (no AWS keys in GitHub).
 
 on:
   push:
@@ -11,8 +14,16 @@ on:
       - "frontend/**"
       - ".github/workflows/frontend-ci.yml"
 
+permissions:
+  id-token: write # OIDC (deploy steps)
+  contents: read
+
+env:
+  BUCKET: family-hub-bucket-frontend
+  DISTRIBUTION_ID: E22O5CTK85F7JP
+
 jobs:
-  typecheck-build:
+  build-deploy:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -32,4 +43,29 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-      - run: pnpm build
+
+      - name: Build
+        # Public-by-design config (ships in the bundle) — set as repo Variables.
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_COGNITO_USER_POOL_ID: ${{ vars.VITE_COGNITO_USER_POOL_ID }}
+          VITE_COGNITO_CLIENT_ID: ${{ vars.VITE_COGNITO_CLIENT_ID }}
+          VITE_COGNITO_REGION: ${{ vars.VITE_COGNITO_REGION }}
+        run: pnpm build
+
+      # --- Deploy: only on push to main -------------------------------------
+
+      - name: Configure AWS credentials (OIDC)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: eu-south-2
+
+      - name: Sync to S3
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: aws s3 sync dist/ "s3://${BUCKET}" --delete
+
+      - name: Invalidate CloudFront
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: aws cloudfront create-invalidation --distribution-id "${DISTRIBUTION_ID}" --paths "/*"

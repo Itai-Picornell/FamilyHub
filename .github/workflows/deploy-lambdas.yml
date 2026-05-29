@@ -20,10 +20,12 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        # Solo las Lambdas que ya existen en AWS. pwa-api se añadirá en Fase 5.
+        # Lambdas que existen en AWS (update-function-code falla si no existen).
+        # pwa-api: crear primero en consola y subir el zip a mano; luego CI lo mantiene.
         lambda:
           - family-hub-slack-bot
           - family-hub-scheduled-tasks
+          - family-hub-pwa-api
     steps:
       - uses: actions/checkout@v6
 

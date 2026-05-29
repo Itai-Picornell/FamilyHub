@@ -3,10 +3,22 @@ import { createPinia } from "pinia";
 import { VueQueryPlugin } from "@tanstack/vue-query";
 import App from "./App.vue";
 import { router } from "./router";
+import { useAuthStore } from "./stores/auth";
 import "./assets/main.css";
 
 const app = createApp(App);
 app.use(createPinia());
+app.use(VueQueryPlugin, {
+  queryClientConfig: {
+    // Server state is cached aggressively (the dashboard barely changes within
+    // a session); writes invalidate the affected keys explicitly.
+    defaultOptions: { queries: { staleTime: 5 * 60 * 1000, retry: 1 } },
+  },
+});
+
+// Restore any persisted Cognito session before the router guard runs, so the
+// first navigation already knows whether the user is authenticated.
+await useAuthStore().restore();
+
 app.use(router);
-app.use(VueQueryPlugin);
 app.mount("#app");
