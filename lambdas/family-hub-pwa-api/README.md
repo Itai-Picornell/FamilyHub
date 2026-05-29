@@ -1,23 +1,22 @@
 # family-hub-pwa-api
 
-Lambda que servirá la API REST de la PWA. **Stub — implementar en Fase 5.**
+REST API for the Vue PWA. **Planned — not implemented yet** (currently a stub
+returning 501). See the [root README](../../README.md) for the full picture.
 
-## Configuración en AWS (cuando llegue su momento)
+## Planned configuration
 
-| Campo | Valor |
-|---|---|
-| **Runtime** | Python 3.13 |
-| **Architecture** | arm64 |
-| **Handler** | `lambda_function.lambda_handler` |
-| **Trigger** | API Gateway HTTP API con Cognito JWT authorizer |
-| **Memory** | 512 MB |
-| **Timeout** | 10 sec |
+| Setting | Value |
+|---------|-------|
+| Runtime / Arch | Python 3.13 / arm64 |
+| Handler | `lambda_function.lambda_handler` |
+| Trigger | API Gateway HTTP API with a **Cognito JWT authorizer** |
+| Memory / Timeout | 512 MB / 10 s |
 
-## Desplegar (mismo patrón que slack-bot)
+Will expose CRUD endpoints (`/expenses`, `/events`, `/shopping`, `/notes`,
+`/dashboard`) over the same DynamoDB tables the Slack bot uses, secured per user.
+
+## Deploy
 
 ```bash
-cd lambdas/family-hub-pwa-api
 zip lambda.zip lambda_function.py
 ```
-
-Subir el zip a la función desde la consola.

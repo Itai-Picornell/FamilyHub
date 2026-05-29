@@ -1,56 +1,49 @@
 # family-hub-scheduled-tasks
 
-Lambda disparada por EventBridge Scheduler. Manda recordatorios y resúmenes a
-un canal de Slack. No recibe webhooks.
+Triggered by **EventBridge Scheduler** (no HTTP). Posts reminders and summaries to a
+Slack channel. See the [root README](../../README.md) for the full picture.
 
 ## Jobs
 
-| Job | Cuándo | Qué hace |
-|---|---|---|
-| `daily_reminder` | Cada día 07:00 (Europe/Madrid) | Eventos pendientes de HOY → canal. Silencio si no hay nada. |
-| `weekly_summary` | Domingo 20:00 (Europe/Madrid) | Gastos últimos 7 días + eventos próximos 7 días → canal. |
+| Job | Schedule (Europe/Madrid) | Action |
+|-----|--------------------------|--------|
+| `daily_reminder` | Every day 07:00 | Today's pending events → channel (silent if none) |
+| `weekly_summary` | Sunday 20:00 | Last 7 days of expenses + next 7 days of events → channel |
 
-Cada schedule de EventBridge invoca la Lambda con `{"job": "<nombre>"}` y el
-handler hace dispatch.
+Each schedule invokes the Lambda with `{"job": "<name>"}`; the handler dispatches on it.
 
-## Configuración en AWS
+## AWS configuration
 
-| Campo | Valor |
-|---|---|
-| **Runtime** | Python 3.13 |
-| **Architecture** | arm64 |
-| **Handler** | `lambda_function.lambda_handler` |
-| **Memory** | 256 MB |
-| **Timeout** | 30 sec |
-| **Execution role** | `family-hub-scheduled-tasks-role` |
+| Setting | Value |
+|---------|-------|
+| Runtime / Arch | Python 3.13 / arm64 |
+| Handler | `lambda_function.lambda_handler` |
+| Memory / Timeout | 256 MB / 30 s |
+| Execution role | `family-hub-scheduled-tasks-role` (read-only DynamoDB + SSM + KMS + Logs) |
 
-### Variables de entorno
+### Environment variables
 
 | Key | Value |
-|---|---|
+|-----|-------|
 | `HOUSEHOLD_ID` | `default` |
 | `LOG_LEVEL` | `INFO` |
-| `SLACK_CHANNEL_ID` | ID del canal destino (ej. `C0123ABC...`) |
+| `SLACK_CHANNEL_ID` | Destination channel ID (`C0…`) |
 
-### EventBridge Scheduler (2 schedules)
+### EventBridge schedules (group `family-hub`)
 
-| Nombre | ScheduleExpression | Timezone | Payload |
-|---|---|---|---|
-| `family-hub-daily-reminder` | `cron(0 7 * * ? *)` | `Europe/Madrid` | `{"job": "daily_reminder"}` |
-| `family-hub-weekly-summary` | `cron(0 20 ? * SUN *)` | `Europe/Madrid` | `{"job": "weekly_summary"}` |
+| Name | Cron | Timezone | Payload |
+|------|------|----------|---------|
+| `family-hub-daily-reminder` | `cron(0 7 * * ? *)` | Europe/Madrid | `{"job": "daily_reminder"}` |
+| `family-hub-weekly-summary` | `cron(0 20 ? * SUN *)` | Europe/Madrid | `{"job": "weekly_summary"}` |
 
-El timezone se ajusta solo al cambio verano/invierno.
+## DynamoDB (read-only)
 
-## Desplegar
+`family-hub-expenses`, `family-hub-events`.
+
+## Deploy
 
 ```bash
-cd lambdas/family-hub-scheduled-tasks
 zip lambda.zip lambda_function.py
 ```
 
-Solo usa stdlib + boto3 (preinstalado). El zip es un único archivo.
-
-## Tablas DynamoDB (solo lectura)
-
-- `family-hub-expenses`
-- `family-hub-events`
+Single file, stdlib + boto3 only.
