@@ -1,7 +1,57 @@
 <script setup lang="ts">
-// Root component — router outlet lives here.
+import { computed, onMounted } from "vue";
+import { useRoute } from "vue-router";
+import { Moon, Sun, Home } from "lucide-vue-next";
+import { useThemeStore } from "@/stores/theme";
+import SideNav from "@/components/SideNav.vue";
+import BottomNav from "@/components/BottomNav.vue";
+
+const theme = useThemeStore();
+const route = useRoute();
+
+const pageTitle = computed(() => (route.meta.title as string) ?? "Family Hub");
+
+onMounted(() => theme.apply());
 </script>
 
 <template>
-  <RouterView />
+  <div
+    class="min-h-full bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100 md:flex"
+  >
+    <!-- Desktop sidebar -->
+    <SideNav />
+
+    <!-- Content column -->
+    <div class="flex min-h-full flex-1 flex-col">
+      <!-- Header -->
+      <header
+        class="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-slate-50/80 px-4 py-3 backdrop-blur dark:border-slate-800 dark:bg-slate-900/80"
+      >
+        <div class="flex items-center gap-2">
+          <!-- Brand icon only on mobile (desktop has it in the sidebar) -->
+          <Home class="size-5 text-brand-500 md:hidden" />
+          <h1 class="text-lg font-bold">{{ pageTitle }}</h1>
+        </div>
+
+        <button
+          type="button"
+          class="rounded-full p-2 text-slate-500 transition-colors hover:bg-slate-200/60 dark:text-slate-400 dark:hover:bg-slate-800"
+          :aria-label="theme.theme === 'dark' ? 'Modo claro' : 'Modo oscuro'"
+          @click="theme.toggle()"
+        >
+          <Sun v-if="theme.theme === 'dark'" class="size-5" />
+          <Moon v-else class="size-5" />
+        </button>
+      </header>
+
+      <!-- Content: wide container; each view lays itself out as a responsive
+           grid (single column on mobile, multi-column on desktop). -->
+      <main class="mx-auto w-full max-w-[1400px] flex-1 p-4 pb-24 md:p-6 md:pb-8">
+        <RouterView />
+      </main>
+
+      <!-- Mobile bottom nav -->
+      <BottomNav />
+    </div>
+  </div>
 </template>
