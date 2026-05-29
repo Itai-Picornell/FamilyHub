@@ -1,31 +1,23 @@
 variable "region" {
   type        = string
-  description = "AWS region for the S3 bucket. CloudFront/ACM forced to us-east-1."
+  description = "AWS region for the S3 bucket. CloudFront/ACM are global / us-east-1."
   default     = "eu-south-2"
 }
 
-variable "domain_name" {
+variable "root_domain" {
   type        = string
-  description = "Public domain serving the PWA."
-  default     = "casa.itaipicornell.com"
+  description = "Apex domain whose Route 53 hosted zone and wildcard cert we reuse."
+  default     = "itaipicornell.com"
 }
 
-variable "hosted_zone_id" {
+variable "site_domain" {
   type        = string
-  description = "Route 53 hosted zone ID for itaipicornell.com."
+  description = "Public domain that will serve the PWA."
+  default     = "casa.itaipicornell.com"
 }
 
 variable "bucket_name" {
   type        = string
-  description = "S3 bucket name for the PWA assets."
-  default     = "family-hub-frontend"
-}
-
-variable "acm_certificate_arn" {
-  type        = string
-  description = <<-EOT
-    ARN of the existing ACM certificate covering *.itaipicornell.com.
-    MUST be in us-east-1 (CloudFront restriction). No certificate is created
-    by this module — we reuse the wildcard cert that already exists.
-  EOT
+  description = "S3 bucket name for the PWA assets (globally unique)."
+  default     = "family-hub-bucket-frontend"
 }

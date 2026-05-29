@@ -8,11 +8,30 @@
 ### Route 53 — zona `itaipicornell.com`
 Zona ya existente. Family Hub solo añade el registro `casa.itaipicornell.com`.
 
-### ACM — certificado wildcard `*.itaipicornell.com` (us-east-1)
+### ACM — certificado (us-east-1)
 - Ya existe en `us-east-1` (obligatorio para CloudFront).
-- Cubre `itaipicornell.com` y `*.itaipicornell.com`.
-- No hay que crear ninguno nuevo para Family Hub.
-- **ARN: completar aquí cuando lleguemos a Fase 4.**
+- **Dominio principal:** `itaipicornell.com`. SAN: `*.itaipicornell.com`.
+- ARN: `arn:aws:acm:us-east-1:<ACCOUNT_ID>:certificate/a3c0e32c-...`
+- Terraform lo localiza solo (data source por dominio principal). No se crea.
+
+## Hosting estático (Terraform) — Fase 4 ✓
+
+Gestionado por `infra/terraform/static-site/`. Recursos creados con `terraform apply`:
+
+| Recurso | Valor |
+|---|---|
+| S3 bucket (privado) | `family-hub-bucket-frontend` |
+| CloudFront distribution | `E22O5CTK85F7JP` (`dq50wnks7ltgs.cloudfront.net`) |
+| Origin Access Control | `E1W825G9J311KU` |
+| Route 53 record | `casa.itaipicornell.com` → CloudFront (A alias) |
+| Bucket policy | solo CloudFront (vía OAC) puede leer |
+
+URL: `https://casa.itaipicornell.com`. El estado de Terraform es **local**
+(`terraform.tfstate`, gitignored).
+
+### Usuario IAM operador
+- `family-hub` con policy `family-hub-operator-policy` (DynamoDB + SSM + KMS +
+  Bedrock + S3/CloudFront/Route53/ACM para Terraform). Sustituyó a `family-hub-dev`.
 
 ## Cognito User Pool — `family-hub-cognito-pool`
 
