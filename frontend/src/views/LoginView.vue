@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { useRouter } from "vue-router";
-import { Home, Loader2 } from "lucide-vue-next";
+import { Home, Loader2, Sun, Moon } from "lucide-vue-next";
 import type { CognitoUser } from "amazon-cognito-identity-js";
 import { useAuthStore } from "@/stores/auth";
+import { useThemeStore } from "@/stores/theme";
 
 const auth = useAuthStore();
+const theme = useThemeStore();
 const router = useRouter();
 
 const email = ref("");
@@ -61,7 +63,18 @@ async function onSubmit() {
 </script>
 
 <template>
-  <div class="flex min-h-full items-center justify-center bg-slate-50 p-4 dark:bg-slate-900">
+  <div class="relative flex min-h-full items-center justify-center bg-slate-50 p-4 dark:bg-slate-900">
+    <!-- Theme toggle -->
+    <button
+      type="button"
+      class="absolute right-4 top-4 rounded-full p-2 text-slate-500 transition-colors hover:bg-slate-200/60 dark:text-slate-400 dark:hover:bg-slate-800"
+      :aria-label="theme.theme === 'dark' ? 'Modo claro' : 'Modo oscuro'"
+      @click="theme.toggle()"
+    >
+      <Sun v-if="theme.theme === 'dark'" class="size-5" />
+      <Moon v-else class="size-5" />
+    </button>
+
     <div class="w-full max-w-sm">
       <!-- Brand -->
       <div class="mb-8 flex flex-col items-center gap-3 text-center">
