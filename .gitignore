@@ -44,5 +44,7 @@ frontend/dev-dist/
 *.log
 logs/
 
-# ---- Claude ----
+# ---- Claude / internal docs (kept local, out of the public repo) ----
 CLAUDE.md
+.claude/
+docs/
