@@ -373,7 +373,7 @@ Budget alert guards against surprises.
 | Scheduled reminders & weekly summary | ✅ Live |
 | Static-site hosting (Terraform) | ✅ Live |
 | PWA UI + Cognito login | ✅ Live |
-| `pwa-api` (read + quick-add) wired to the PWA via TanStack Query | ✅ Code complete |
+| `pwa-api` CRUD (read · add · delete · toggle) via TanStack Query | ✅ Code complete |
 | CI/CD (OIDC, lambdas) | ✅ Live |
 | Voice notes (Amazon Transcribe, eu-west-1) | ✅ Live |
 | Spending predictions (per-category moving average) | ✅ Code complete |

@@ -19,8 +19,15 @@ Routes:
   POST /shopping    quick-add a shopping item   {item, quantity?}
   POST /notes       quick-add a note            {content, title?}
   POST /events      quick-add an event          {title, eventDate, eventType?, eventTime?, location?}
+  POST /shopping/{id}/status   {status: pending|bought}   toggle bought
+  POST /shopping/{id}/delete   remove a shopping item
+  POST /notes/{id}/delete      remove a note
+  POST /events/{id}/delete?date=YYYY-MM-DD     remove an event
+  POST /expenses/{id}/delete?date=YYYY-MM-DD   remove an expense
 
-Writes stamp created_by from the Cognito JWT claims (audit trail).
+POST is used for deletes/updates (not DELETE/PATCH) so the existing API Gateway
+route + CORS cover them with no extra config. Writes stamp created_by from the
+Cognito JWT claims (audit trail).
 
 Handler: lambda_function.lambda_handler
 Runtime: Python 3.13 (arm64)
@@ -396,6 +403,49 @@ def create_event(body: dict[str, Any], created_by: str) -> dict[str, Any]:
     return event_out(record)
 
 
+# --- Mutations (update / delete from the PWA) --------------------------------
+
+
+def delete_shopping(item_id: str) -> dict[str, Any]:
+    table(SHOPPING_TABLE).delete_item(Key={"PK": HOUSEHOLD_PK, "SK": f"SHOP#{item_id}"})
+    return {"status": "deleted", "id": item_id}
+
+
+def set_shopping_status(item_id: str, status: str) -> dict[str, Any]:
+    if status not in ("pending", "bought"):
+        raise BadRequest("status must be 'pending' or 'bought'")
+    table(SHOPPING_TABLE).update_item(
+        Key={"PK": HOUSEHOLD_PK, "SK": f"SHOP#{item_id}"},
+        UpdateExpression="SET #s = :v",
+        ExpressionAttributeNames={"#s": "status"},
+        ExpressionAttributeValues={":v": status},
+    )
+    return {"status": status, "id": item_id}
+
+
+def delete_note(note_id: str) -> dict[str, Any]:
+    table(NOTES_TABLE).delete_item(Key={"PK": HOUSEHOLD_PK, "SK": f"NOTE#{note_id}"})
+    return {"status": "deleted", "id": note_id}
+
+
+def delete_event(event_id: str, event_date: str) -> dict[str, Any]:
+    if not event_date:
+        raise BadRequest("date query param is required")
+    table(EVENTS_TABLE).delete_item(
+        Key={"PK": HOUSEHOLD_PK, "SK": f"EVENT#{event_date}#{event_id}"}
+    )
+    return {"status": "deleted", "id": event_id}
+
+
+def delete_expense(expense_id: str, expense_date: str) -> dict[str, Any]:
+    if not expense_date:
+        raise BadRequest("date query param is required")
+    table(EXPENSES_TABLE).delete_item(
+        Key={"PK": HOUSEHOLD_PK, "SK": f"EXPENSE#{expense_date}#{expense_id}"}
+    )
+    return {"status": "deleted", "id": expense_id}
+
+
 # --- HTTP plumbing -----------------------------------------------------------
 
 
@@ -448,12 +498,33 @@ def route(event: dict[str, Any], method: str, path: str, params: dict[str, str])
     if method == "POST":
         body = parse_body(event)
         who = caller_id(event)
-        if path == "/shopping":
-            return respond(201, create_shopping(body, who))
-        if path == "/notes":
-            return respond(201, create_note(body, who))
-        if path == "/events":
-            return respond(201, create_event(body, who))
+        segments = [s for s in path.split("/") if s]
+
+        # Create: POST /{domain}
+        if len(segments) == 1:
+            domain = segments[0]
+            if domain == "shopping":
+                return respond(201, create_shopping(body, who))
+            if domain == "notes":
+                return respond(201, create_note(body, who))
+            if domain == "events":
+                return respond(201, create_event(body, who))
+
+        # Item action: POST /{domain}/{id}/{action}. We use POST (not DELETE/PATCH)
+        # so the existing API Gateway route + CORS cover it with no extra config.
+        if len(segments) == 3:
+            domain, item_id, action = segments
+            if domain == "shopping" and action == "delete":
+                return respond(200, delete_shopping(item_id))
+            if domain == "shopping" and action == "status":
+                return respond(200, set_shopping_status(item_id, str(body.get("status", ""))))
+            if domain == "notes" and action == "delete":
+                return respond(200, delete_note(item_id))
+            if domain == "events" and action == "delete":
+                return respond(200, delete_event(item_id, params.get("date", "")))
+            if domain == "expenses" and action == "delete":
+                return respond(200, delete_expense(item_id, params.get("date", "")))
+
         return respond(404, {"error": "Not found"})
 
     return respond(405, {"error": "Method not allowed"})

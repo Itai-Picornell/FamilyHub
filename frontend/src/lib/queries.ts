@@ -53,3 +53,54 @@ export function useAddEvent() {
     },
   });
 }
+
+// --- Mutations (update / delete) ---------------------------------------------
+
+export function useSetShoppingStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (p: { id: string; status: "pending" | "bought" }) =>
+      apiPost(`/shopping/${p.id}/status`, { status: p.status }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["shopping"] }),
+  });
+}
+
+export function useDeleteShopping() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiPost(`/shopping/${id}/delete`),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["shopping"] }),
+  });
+}
+
+export function useDeleteNote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiPost(`/notes/${id}/delete`),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["notes"] }),
+  });
+}
+
+export function useDeleteEvent() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (e: { id: string; eventDate: string }) =>
+      apiPost(`/events/${e.id}/delete?date=${e.eventDate}`),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["events"] });
+      void qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+}
+
+export function useDeleteExpense() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (e: { id: string; expenseDate: string }) =>
+      apiPost(`/expenses/${e.id}/delete?date=${e.expenseDate}`),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["expenses"] });
+      void qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+}

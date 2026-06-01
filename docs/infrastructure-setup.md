@@ -280,18 +280,17 @@ Permisos mínimos de la Lambda slack-bot:
 - `family-hub-pwa-api`
 - `family-hub-scheduled-tasks`
 
-## IAM role — `family-hub-pwa-api-role` (pendiente de crear)
+## IAM role — `family-hub-pwa-api-role` (✓ creado)
 
 Rol dedicado de la Lambda `family-hub-pwa-api` (un rol por Lambda, sin compartir).
-Least-privilege: **lectura** de las 4 tablas que consume y **escritura** solo en las
-3 donde la PWA permite altas rápidas (compra, notas, eventos). Los gastos son
-solo lectura desde la web (se registran por Slack/visión).
+Least-privilege para el CRUD de la PWA:
+- **Query** en las 4 tablas (lectura).
+- **PutItem** en events/shopping/notes (altas rápidas).
+- **DeleteItem** en las 4 (borrar desde la web).
+- **UpdateItem** en shopping (marcar comprado/pendiente).
+- Los gastos: lectura + borrado; se *crean* solo por Slack/visión.
 
 - Trust: `lambda.amazonaws.com`
-- Permisos:
-  - `dynamodb:Query` sobre `family-hub-expenses`, `family-hub-events`, `family-hub-shopping`, `family-hub-notes`
-  - `dynamodb:PutItem` sobre `family-hub-events`, `family-hub-shopping`, `family-hub-notes`
-  - Logs: `logs:CreateLogGroup|CreateLogStream|PutLogEvents` sobre el log group de la función
 
 ```json
 {
@@ -317,6 +316,23 @@ solo lectura desde la web (se registran por Slack/visión).
         "arn:aws:dynamodb:eu-south-2:<ACCOUNT_ID>:table/family-hub-shopping",
         "arn:aws:dynamodb:eu-south-2:<ACCOUNT_ID>:table/family-hub-notes"
       ]
+    },
+    {
+      "Sid": "DeleteDomainItems",
+      "Effect": "Allow",
+      "Action": "dynamodb:DeleteItem",
+      "Resource": [
+        "arn:aws:dynamodb:eu-south-2:<ACCOUNT_ID>:table/family-hub-expenses",
+        "arn:aws:dynamodb:eu-south-2:<ACCOUNT_ID>:table/family-hub-events",
+        "arn:aws:dynamodb:eu-south-2:<ACCOUNT_ID>:table/family-hub-shopping",
+        "arn:aws:dynamodb:eu-south-2:<ACCOUNT_ID>:table/family-hub-notes"
+      ]
+    },
+    {
+      "Sid": "UpdateShoppingStatus",
+      "Effect": "Allow",
+      "Action": "dynamodb:UpdateItem",
+      "Resource": "arn:aws:dynamodb:eu-south-2:<ACCOUNT_ID>:table/family-hub-shopping"
     },
     {
       "Sid": "Logs",

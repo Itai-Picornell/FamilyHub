@@ -1,20 +1,28 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { MapPin } from "lucide-vue-next";
+import { MapPin, Trash2 } from "lucide-vue-next";
 import AppCard from "@/components/AppCard.vue";
 import AsyncBlock from "@/components/AsyncBlock.vue";
 import DateChip from "@/components/DateChip.vue";
 import FabButton from "@/components/FabButton.vue";
-import { useEvents, useAddEvent } from "@/lib/queries";
+import { useEvents, useAddEvent, useDeleteEvent } from "@/lib/queries";
 import { EVENT_TYPE_LABELS } from "@/lib/format";
+import type { CalendarEvent } from "@/types";
 
 const { data: events, isPending, isError } = useEvents();
 const addEvent = useAddEvent();
+const removeEvent = useDeleteEvent();
 
 // The API already returns upcoming events sorted; sort again defensively.
 const sorted = computed(() =>
   [...(events.value ?? [])].sort((a, b) => a.eventDate.localeCompare(b.eventDate)),
 );
+
+function remove(ev: CalendarEvent) {
+  if (window.confirm(`¿Borrar el evento "${ev.title}"?`)) {
+    removeEvent.mutate({ id: ev.id, eventDate: ev.eventDate });
+  }
+}
 
 function onAdd() {
   // TODO: swap this quick prompt for a proper modal form.
@@ -29,7 +37,7 @@ function onAdd() {
 <template>
   <AsyncBlock :loading="isPending" :error="isError">
     <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-      <AppCard v-for="ev in sorted" :key="ev.id">
+      <AppCard v-for="ev in sorted" :key="ev.id" class="group">
         <div class="flex items-center gap-3">
           <DateChip :date="ev.eventDate" />
           <div class="min-w-0 flex-1">
@@ -39,6 +47,14 @@ function onAdd() {
               >{{ EVENT_TYPE_LABELS[ev.eventType] }}
             </p>
           </div>
+          <button
+            type="button"
+            aria-label="Borrar evento"
+            class="shrink-0 self-start text-slate-300 opacity-0 transition group-hover:opacity-100 hover:text-danger-500 dark:text-slate-600"
+            @click="remove(ev)"
+          >
+            <Trash2 class="size-4" />
+          </button>
         </div>
         <p
           v-if="ev.location"

@@ -14,27 +14,30 @@ request is already authenticated before it reaches the handler. See the
 | Trigger | API Gateway HTTP API (`GET`/`POST /{proxy+}`) + Cognito JWT authorizer |
 | Memory / Timeout | 128 MB / 10 s |
 | Env vars | `HOUSEHOLD_ID=default`, `LOG_LEVEL=INFO` |
-| Role | `family-hub-pwa-api-role` (Query on 4 tables; PutItem on events/shopping/notes) |
+| Role | `family-hub-pwa-api-role` (Query 4 tables; PutItem events/shopping/notes; DeleteItem 4 tables; UpdateItem shopping) |
 
 ## Endpoints
 
+The browser calls the API directly (same JWT), with CORS for the web origin.
 Responses use the exact camelCase shape the frontend's TypeScript types expect;
-money stays in integer cents. The handler tolerates an optional `/api` prefix
-(it sits behind a CloudFront `/api/*` behavior).
+money stays in integer cents.
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| GET | `/dashboard` | Aggregated home screen: month total, by-category, 6-month trend, moving-average prediction, KPIs, upcoming events |
+| GET | `/dashboard` | Aggregated home: month total, by-category, 6-month trend, **per-category moving-average forecast**, KPIs, upcoming events |
 | GET | `/expenses?month=YYYY-MM` | Expenses for a month (defaults to current) |
 | GET | `/events` | Upcoming, non-cancelled events (~120 days) |
 | GET | `/shopping` | Full shopping list (pending first, then bought) |
 | GET | `/notes` | Notes, newest first |
-| POST | `/shopping` | Quick-add `{ item, quantity? }` |
-| POST | `/notes` | Quick-add `{ content, title? }` |
-| POST | `/events` | Quick-add `{ title, eventDate, eventType?, eventTime?, location? }` |
+| POST | `/shopping` · `/notes` · `/events` | Quick-add |
+| POST | `/shopping/{id}/status` | Toggle bought/pending `{ status }` |
+| POST | `/shopping/{id}/delete` · `/notes/{id}/delete` | Delete |
+| POST | `/events/{id}/delete?date=` · `/expenses/{id}/delete?date=` | Delete (SK needs the date) |
 
-Writes stamp `created_by` from the Cognito JWT claims (`web:<email|sub>`) for an
-audit trail. Shopping items and events carry a DynamoDB TTL (30 / 90 days).
+POST is used for deletes/updates (not DELETE/PATCH) so the existing API Gateway
+route + CORS cover them with no extra config. Writes stamp `created_by` from the
+Cognito JWT claims (`web:<email|sub>`). Shopping items and events carry a DynamoDB
+TTL (30 / 90 days).
 
 ## Deploy
 

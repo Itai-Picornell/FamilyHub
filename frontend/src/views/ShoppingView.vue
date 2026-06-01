@@ -1,13 +1,21 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { Check, ShoppingCart } from "lucide-vue-next";
+import { Check, ShoppingCart, Trash2 } from "lucide-vue-next";
 import AppCard from "@/components/AppCard.vue";
 import AsyncBlock from "@/components/AsyncBlock.vue";
 import FabButton from "@/components/FabButton.vue";
-import { useShopping, useAddShopping } from "@/lib/queries";
+import {
+  useShopping,
+  useAddShopping,
+  useSetShoppingStatus,
+  useDeleteShopping,
+} from "@/lib/queries";
+import type { ShoppingItem } from "@/types";
 
 const { data: items, isPending, isError } = useShopping();
 const addItem = useAddShopping();
+const setStatus = useSetShoppingStatus();
+const removeItem = useDeleteShopping();
 
 const all = computed(() => items.value ?? []);
 const pending = computed(() => all.value.filter((i) => i.status === "pending"));
@@ -16,8 +24,15 @@ const progress = computed(() =>
   all.value.length ? Math.round((bought.value.length / all.value.length) * 100) : 0,
 );
 
+function toggle(i: ShoppingItem) {
+  setStatus.mutate({ id: i.id, status: i.status === "pending" ? "bought" : "pending" });
+}
+
+function remove(i: ShoppingItem) {
+  if (window.confirm(`¿Quitar "${i.item}" de la lista?`)) removeItem.mutate(i.id);
+}
+
 function onAdd() {
-  // TODO: swap this quick prompt for a proper modal form.
   const item = window.prompt("Añadir a la compra:");
   if (!item?.trim()) return;
   addItem.mutate({ item: item.trim() });
@@ -60,10 +75,13 @@ function onAdd() {
             <li
               v-for="i in pending"
               :key="i.id"
-              class="flex items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50"
+              class="group flex items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50"
             >
-              <span
-                class="size-5 shrink-0 rounded-full border-2 border-slate-300 dark:border-slate-600"
+              <button
+                type="button"
+                aria-label="Marcar comprado"
+                class="size-5 shrink-0 rounded-full border-2 border-slate-300 transition hover:border-brand-500 dark:border-slate-600"
+                @click="toggle(i)"
               />
               <span class="flex-1 font-medium">{{ i.item }}</span>
               <span
@@ -72,6 +90,14 @@ function onAdd() {
               >
                 {{ i.quantity }}
               </span>
+              <button
+                type="button"
+                aria-label="Quitar"
+                class="text-slate-300 opacity-0 transition group-hover:opacity-100 hover:text-danger-500 dark:text-slate-600"
+                @click="remove(i)"
+              >
+                <Trash2 class="size-4" />
+              </button>
             </li>
             <li
               v-if="!pending.length"
@@ -85,13 +111,28 @@ function onAdd() {
         <!-- Comprado -->
         <AppCard v-if="bought.length" :title="`Comprado · ${bought.length}`">
           <ul class="-mx-2 space-y-0.5">
-            <li v-for="i in bought" :key="i.id" class="flex items-center gap-3 px-2 py-2.5">
-              <span
-                class="flex size-5 shrink-0 items-center justify-center rounded-full bg-success-500 text-white"
+            <li
+              v-for="i in bought"
+              :key="i.id"
+              class="group flex items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50"
+            >
+              <button
+                type="button"
+                aria-label="Marcar pendiente"
+                class="flex size-5 shrink-0 items-center justify-center rounded-full bg-success-500 text-white transition hover:opacity-80"
+                @click="toggle(i)"
               >
                 <Check class="size-3.5" :stroke-width="3" />
-              </span>
+              </button>
               <span class="flex-1 text-slate-400 line-through dark:text-slate-500">{{ i.item }}</span>
+              <button
+                type="button"
+                aria-label="Quitar"
+                class="text-slate-300 opacity-0 transition group-hover:opacity-100 hover:text-danger-500 dark:text-slate-600"
+                @click="remove(i)"
+              >
+                <Trash2 class="size-4" />
+              </button>
             </li>
           </ul>
         </AppCard>
