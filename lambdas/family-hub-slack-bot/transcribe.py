@@ -79,10 +79,11 @@ def transcribe_audio(audio: bytes, fmt: str) -> str:
 
     s3.put_object(Bucket=UPLOADS_BUCKET, Key=key, Body=audio)
     try:
+        # MediaFormat is omitted on purpose: Amazon Transcribe auto-detects it
+        # from the file, which is more robust for whatever container Slack uses.
         tr.start_transcription_job(
             TranscriptionJobName=job_name,
             LanguageCode=LANGUAGE_CODE,
-            MediaFormat=fmt,
             Media={"MediaFileUri": f"s3://{UPLOADS_BUCKET}/{key}"},
         )
         deadline = time.time() + MAX_WAIT_SECONDS
