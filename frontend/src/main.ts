@@ -12,7 +12,21 @@ app.use(VueQueryPlugin, {
   queryClientConfig: {
     // Server state is cached aggressively (the dashboard barely changes within
     // a session); writes invalidate the affected keys explicitly.
-    defaultOptions: { queries: { staleTime: 5 * 60 * 1000, retry: 1 } },
+    defaultOptions: {
+      queries: { staleTime: 5 * 60 * 1000, retry: 1 },
+      // Surface failed writes so they're not silent (a proper toast comes with
+      // the aesthetics pass; an alert is enough to diagnose for now).
+      mutations: {
+        onError: (err: unknown) => {
+          const e = err as { status?: number; message?: string };
+          console.error("Mutation failed:", err);
+          window.alert(
+            `No se pudo completar la acción${e.status ? ` (HTTP ${e.status})` : ""}.` +
+              (e.message ? `\n${e.message}` : ""),
+          );
+        },
+      },
+    },
   },
 });
 

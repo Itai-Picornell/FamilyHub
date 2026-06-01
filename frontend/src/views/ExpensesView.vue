@@ -53,7 +53,7 @@ function remove(e: Expense) {
             <button
               type="button"
               aria-label="Borrar gasto"
-              class="shrink-0 text-slate-300 opacity-0 transition group-hover:opacity-100 hover:text-danger-500 dark:text-slate-600"
+              class="shrink-0 text-slate-300 transition hover:text-danger-500 dark:text-slate-600"
               @click="remove(e)"
             >
               <Trash2 class="size-4" />

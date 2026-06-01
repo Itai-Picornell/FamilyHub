@@ -93,7 +93,7 @@ function onAdd() {
               <button
                 type="button"
                 aria-label="Quitar"
-                class="text-slate-300 opacity-0 transition group-hover:opacity-100 hover:text-danger-500 dark:text-slate-600"
+                class="text-slate-300 transition hover:text-danger-500 dark:text-slate-600"
                 @click="remove(i)"
               >
                 <Trash2 class="size-4" />
@@ -128,7 +128,7 @@ function onAdd() {
               <button
                 type="button"
                 aria-label="Quitar"
-                class="text-slate-300 opacity-0 transition group-hover:opacity-100 hover:text-danger-500 dark:text-slate-600"
+                class="text-slate-300 transition hover:text-danger-500 dark:text-slate-600"
                 @click="remove(i)"
               >
                 <Trash2 class="size-4" />

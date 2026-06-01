@@ -50,7 +50,7 @@ function onAdd() {
           <button
             type="button"
             aria-label="Borrar evento"
-            class="shrink-0 self-start text-slate-300 opacity-0 transition group-hover:opacity-100 hover:text-danger-500 dark:text-slate-600"
+            class="shrink-0 self-start text-slate-300 transition hover:text-danger-500 dark:text-slate-600"
             @click="remove(ev)"
           >
             <Trash2 class="size-4" />
