@@ -30,8 +30,11 @@ TRANSCRIBE_REGION = "eu-west-1"
 
 UPLOADS_BUCKET = "family-hub-audio"
 LANGUAGE_CODE = "es-ES"
-POLL_INTERVAL_SECONDS = 2
-MAX_WAIT_SECONDS = 75  # short clips finish well under this
+POLL_INTERVAL_SECONDS = 3
+# Batch Transcribe optimizes for throughput, not latency: even a few-second clip
+# usually takes 60-150s end to end (queue + processing). Keep this comfortably
+# below the Lambda timeout (set to 180s).
+MAX_WAIT_SECONDS = 150
 TRANSCRIPT_TIMEOUT_SECONDS = 10
 
 # Slack audio mimetype -> Amazon Transcribe MediaFormat.

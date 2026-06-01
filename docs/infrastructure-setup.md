@@ -237,7 +237,7 @@ Policy adjunta: `family-hub-dev-policy` (DynamoDB + SSM + KMS + Bedrock + STS).
 **Permisos extra para notas de voz (pendiente de añadir):**
 - `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` sobre `arn:aws:s3:::family-hub-audio/*`
 - `transcribe:StartTranscriptionJob`, `transcribe:GetTranscriptionJob`, `transcribe:DeleteTranscriptionJob` (Resource `*` — Transcribe no soporta ARNs por recurso en estas acciones)
-- **Timeout del Lambda 120s** (la transcripción batch espera hasta ~75s).
+- **Timeout del Lambda 180s** (Transcribe batch puede tardar 60-150s; el código espera hasta 150s).
 
 #### `family-hub-scheduled-tasks-role` (✓ creado)
 Trust: `lambda.amazonaws.com`. Policy: `family-hub-scheduled-tasks-policy`

@@ -30,7 +30,7 @@ Each domain exposes `TOOLS` (JSON Schemas) and `execute()`. Add a domain = new m
 |---------|-------|
 | Runtime / Arch | Python 3.13 / arm64 |
 | Handler | `lambda_function.lambda_handler` |
-| Memory / Timeout | 512 MB / **120 s** (voice transcription waits up to ~75 s) |
+| Memory / Timeout | 512 MB / **180 s** (batch Transcribe can take 60-150 s) |
 | Execution role | `family-hub-slack-bot-role` (DynamoDB, Bedrock, SSM, KMS, **S3 + Transcribe** for voice) |
 | Trigger | API Gateway HTTP API (`POST /slack/events`) |
 | Env vars | `HOUSEHOLD_ID`, `LOG_LEVEL` |
