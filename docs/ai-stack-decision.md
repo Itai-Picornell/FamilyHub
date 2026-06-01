@@ -16,15 +16,15 @@ El objetivo de coste del proyecto entero es **<5€/mes**.
 | Capacidad | Servicio elegido |
 |---|---|
 | **LLM + tool use** | **Bedrock — Claude Haiku 3.5** |
-| **Transcripción de voz** | **OpenAI Whisper API** |
+| **Transcripción de voz** | **Amazon Transcribe (batch)** — *decisión revisada, ver abajo* |
 
 ## Coste mensual estimado (50 mensajes/día, 20% por voz de ~15s)
 
 | Servicio | Coste |
 |---|---|
 | Bedrock Claude Haiku 3.5 | ~$0.57 (≈ 0,52€) |
-| OpenAI Whisper | ~$0.45 (≈ 0,40€) |
-| **Total stack IA** | **≈ 0,92€/mes** |
+| Amazon Transcribe | uso real bajo → **dentro del free tier (60 min/mes, 12 meses) ≈ 0€** |
+| **Total stack IA** | **≈ 0,52€/mes** (primer año) |
 
 ## Alternativas consideradas y descartadas
 
@@ -41,9 +41,18 @@ El objetivo de coste del proyecto entero es **<5€/mes**.
 
 ### Transcripción
 
+> **Decisión revisada.** El plan inicial era Whisper por precio/min. Se cambió a
+> **Amazon Transcribe** por: (1) **uso real muy bajo** → entra en el free tier
+> (60 min/mes, 12 meses) ≈ 0€; (2) **todo AWS, sin clave de OpenAI** → un secret
+> externo menos que gestionar y rotar; (3) coherencia de portfolio (stack 100% AWS,
+> IAM nativo). El mayor precio/min de Transcribe deja de importar cuando el volumen
+> cabe en el free tier. Implementado en **batch** (no streaming) para no añadir
+> dependencias externas: todo con boto3.
+
 | Alternativa | Por qué no |
 |---|---|
-| **Amazon Transcribe** | $0.024/min, 4x más caro que Whisper ($0.006/min). Calidad en español ligeramente inferior según benchmarks 2025. Mayor latencia. La ventaja teórica de "todo en AWS" no compensa. |
+| **OpenAI Whisper API** | Más barato por minuto ($0.006 vs $0.024), pero **sin free tier** y obliga a gestionar una clave de OpenAI (secret externo). Con nuestro volumen bajo, Transcribe sale gratis y mantiene todo en AWS. |
+| **Transcribe streaming** | Menor latencia (tiempo real), pero requiere el SDK async `amazon-transcribe` (dependencia externa). El batch con boto3 (~20-40s) sobra para un bot familiar. |
 | **Bedrock Nova Sonic** | Modelo voice-to-voice nativo de AWS. Demasiado nuevo, caro y orientado a conversación en tiempo real (no nuestro caso). |
 
 ## Estrategia de revisión
@@ -53,7 +62,6 @@ El objetivo de coste del proyecto entero es **<5€/mes**.
 
 ## Implementación
 
-- Modelo configurado en `backend/src/ai/bedrock.py` como constante `MODEL_ID`.
-- Llamadas a Whisper en `backend/src/transcription.py` con `httpx`.
-- Parámetro `/family-hub/openai/api-key` en SSM Parameter Store (SecureString) para Whisper.
-- Sin abstracción / port — llamada directa al SDK. Cambiar de modelo es modificar una string.
+- Modelo Bedrock configurado en `lambdas/family-hub-slack-bot/lambda_function.py` como `BEDROCK_MODEL_ID`.
+- Transcripción en `lambdas/family-hub-slack-bot/transcribe.py` (boto3, batch): audio → S3 `family-hub-uploads` → `StartTranscriptionJob` (`es-ES`) → poll → texto. Sin dependencias externas ni clave de OpenAI.
+- Sin abstracción / port — llamada directa al SDK. Cambiar de servicio es modificar un módulo.

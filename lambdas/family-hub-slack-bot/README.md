@@ -13,8 +13,9 @@ Multiple modules, all packaged in the same zip (no cross-Lambda imports):
 |------|----------------|
 | `lambda_function.py` | Entry point: handler, Bedrock tool-use loop, dispatcher, system prompt |
 | `shared.py` | Constants, cached AWS clients, SSM secrets |
-| `slack.py` | HMAC verification, outbound messages, image download, mrkdwn |
+| `slack.py` | HMAC verification, outbound messages, file download, mrkdwn |
 | `conversation.py` | Per-channel memory (DynamoDB + 1h TTL) |
+| `transcribe.py` | Voice notes → Amazon Transcribe (batch, `es-ES`, boto3 only) |
 | `expenses.py` | Expenses domain (tools + DynamoDB) |
 | `events.py` | Events domain |
 | `shopping.py` | Shopping list domain |
@@ -29,18 +30,25 @@ Each domain exposes `TOOLS` (JSON Schemas) and `execute()`. Add a domain = new m
 |---------|-------|
 | Runtime / Arch | Python 3.13 / arm64 |
 | Handler | `lambda_function.lambda_handler` |
-| Memory / Timeout | 512 MB / 30 s |
-| Execution role | `family-hub-slack-bot-role` |
+| Memory / Timeout | 512 MB / **120 s** (voice transcription waits up to ~75 s) |
+| Execution role | `family-hub-slack-bot-role` (DynamoDB, Bedrock, SSM, KMS, **S3 + Transcribe** for voice) |
 | Trigger | API Gateway HTTP API (`POST /slack/events`) |
 | Env vars | `HOUSEHOLD_ID`, `LOG_LEVEL` |
 
 **Slack scopes:** `chat:write`, `im:history`, `im:read`, `im:write`,
-`app_mentions:read`, `files:read` (for receipt photos).
+`app_mentions:read`, `files:read` (receipt photos + voice notes).
 
 ## DynamoDB tables used
 
 `family-hub-expenses`, `family-hub-events`, `family-hub-shopping`,
 `family-hub-notes`, `family-hub-conversations`.
+
+## Voice notes
+
+Audio messages are uploaded to the `family-hub-uploads` S3 bucket and transcribed
+with **Amazon Transcribe** (batch, `es-ES`) — boto3 only, no external API key. The
+recognized text then flows through the normal tool loop. Transcribe's free tier
+(60 min/month, first 12 months) covers light use.
 
 ## Deploy
 

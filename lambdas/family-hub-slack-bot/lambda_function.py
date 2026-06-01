@@ -25,6 +25,7 @@ import expenses
 import notes
 import shopping
 import slack
+import transcribe
 from shared import bedrock_client
 
 logger = logging.getLogger()
@@ -221,6 +222,17 @@ def _extract_image(slack_event: dict[str, Any]) -> dict[str, str] | None:
     return None
 
 
+def _extract_audio(slack_event: dict[str, Any]) -> tuple[bytes, str] | None:
+    """If the message has a (supported) audio attachment — a voice note —
+    download it and return (bytes, transcribe_format). None otherwise."""
+    for f in slack_event.get("files", []):
+        url = f.get("url_private")
+        fmt = transcribe.media_format(f.get("mimetype", ""))
+        if url and fmt:
+            return slack.download_file(url), fmt
+    return None
+
+
 # --- Lambda handler ----------------------------------------------------------
 
 
@@ -256,10 +268,30 @@ def lambda_handler(event: dict[str, Any], context: object) -> dict[str, Any]:
             user_id: str = slack_event.get("user", "unknown")
             image = _extract_image(slack_event)
 
+            # Voice note: transcribe it and treat the text as the user's message.
+            audio = None if image else _extract_audio(slack_event)
+            if audio and not user_text:
+                slack.send_message(channel, "🎙️ Escuchando tu nota de voz…")
+                try:
+                    user_text = transcribe.transcribe_audio(*audio)[:MAX_USER_MESSAGE_CHARS]
+                except Exception:
+                    logger.exception("Transcription failed")
+                    slack.send_message(
+                        channel,
+                        "No he podido entender la nota de voz. ¿La repites o me lo escribes?",
+                    )
+                    return {"statusCode": 200, "body": ""}
+                if not user_text:
+                    slack.send_message(
+                        channel, "No he captado nada en la nota de voz. ¿Lo intentas otra vez?"
+                    )
+                    return {"statusCode": 200, "body": ""}
+
             logger.info(
-                "Processing message from %s (image=%s): %s",
+                "Processing message from %s (image=%s, voice=%s): %s",
                 user_id,
                 bool(image),
+                bool(audio),
                 user_text,
             )
 

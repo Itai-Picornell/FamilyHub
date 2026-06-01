@@ -43,9 +43,7 @@ def _list(query: str | None = None) -> list[dict[str, Any]]:
     if query:
         q = query.lower()
         items = [
-            i
-            for i in items
-            if q in i.get("content", "").lower() or q in i.get("title", "").lower()
+            i for i in items if q in i.get("content", "").lower() or q in i.get("title", "").lower()
         ]
     items.sort(key=lambda i: i.get("created_at", ""), reverse=True)  # newest first
     return items[:MAX_RESULTS]

@@ -193,7 +193,12 @@ SK = "EVENT#<event_date>#<id>"
 
 ## S3
 
-### `family-hub-uploads`
+### `family-hub-uploads` (pendiente de crear)
+Bucket privado para el audio de las notas de voz (entrada de Amazon Transcribe).
+- Región `eu-south-2`, sin acceso público, cifrado en reposo (SSE-S3 por defecto).
+- **Regla de ciclo de vida**: borrar objetos con prefijo `audio/` a **1 día** (el código
+  ya los borra tras transcribir; la regla es la red de seguridad).
+- Lo usa `family-hub-slack-bot` (sube el audio, lanza el job, borra el objeto).
 
 ## SSM Parameter Store
 
@@ -205,7 +210,9 @@ SK = "EVENT#<event_date>#<id>"
 |---|---|---|
 | `/family-hub/slack/bot-token` | SecureString | Bot User OAuth Token (xoxb-) |
 | `/family-hub/slack/signing-secret` | SecureString | HMAC para verificar webhooks de Slack |
-| `/family-hub/openai/api-key` | SecureString | OpenAI Whisper API key (cuando llegue Fase 2/6) |
+
+> La transcripción de voz usa **Amazon Transcribe** (nativo AWS), así que **no hay
+> clave de OpenAI** que guardar. Un secret externo menos.
 
 ## IAM
 
@@ -221,6 +228,11 @@ Policy adjunta: `family-hub-dev-policy` (DynamoDB + SSM + KMS + Bedrock + STS).
 **ARN:** `arn:aws:iam::<ACCOUNT_ID>:role/family-hub-slack-bot-role`
 **Trust:** `lambda.amazonaws.com` (solo el servicio Lambda puede asumirlo).
 **Policy adjunta:** `family-hub-slack-bot-policy`.
+
+**Permisos extra para notas de voz (pendiente de añadir):**
+- `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` sobre `arn:aws:s3:::family-hub-uploads/*`
+- `transcribe:StartTranscriptionJob`, `transcribe:GetTranscriptionJob`, `transcribe:DeleteTranscriptionJob` (Resource `*` — Transcribe no soporta ARNs por recurso en estas acciones)
+- **Timeout del Lambda 120s** (la transcripción batch espera hasta ~75s).
 
 #### `family-hub-scheduled-tasks-role` (✓ creado)
 Trust: `lambda.amazonaws.com`. Policy: `family-hub-scheduled-tasks-policy`

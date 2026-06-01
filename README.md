@@ -171,10 +171,12 @@ Adding a domain = a new module + two lines in `lambda_function.py`.
   tool calls. No regex, no manual parsing.
 - **Vision**: receipt photos uploaded to Slack are downloaded and passed to Claude
   as an image block; it extracts amount, vendor, date and category.
+- **Voice notes**: audio messages are uploaded to S3 and transcribed with **Amazon
+  Transcribe** (batch, `es-ES`); the text then flows through the same tool loop.
 - **Cost guards**: bounded tool-loop iterations, capped output tokens, truncated
   input, and a result cap so a huge query never floods the model.
 - Model choice is documented in [`docs/ai-stack-decision.md`](docs/ai-stack-decision.md)
-  (Haiku over Sonnet/Opus/Lex; Whisper for voice — planned).
+  (Haiku over Sonnet/Opus/Lex; Amazon Transcribe over Whisper for voice).
 
 ---
 
@@ -311,6 +313,7 @@ family-hub/
 │   │   ├── shared.py                Settings, cached AWS clients, SSM secrets
 │   │   ├── slack.py                 HMAC verify + outbound messages + mrkdwn
 │   │   ├── conversation.py          Per-channel memory (DynamoDB + TTL)
+│   │   ├── transcribe.py            Voice notes → Amazon Transcribe (batch)
 │   │   ├── expenses.py              Expenses domain (tools + DynamoDB)
 │   │   ├── events.py                Events domain
 │   │   ├── shopping.py              Shopping list domain
@@ -372,7 +375,7 @@ Budget alert guards against surprises.
 | PWA UI + Cognito login | ✅ Live |
 | `pwa-api` (read + quick-add) wired to the PWA via TanStack Query | ✅ Code complete |
 | CI/CD (OIDC, lambdas) | ✅ Live |
-| Voice notes (OpenAI Whisper) | 🔜 Planned |
+| Voice notes (Amazon Transcribe) | ✅ Code complete |
 | Spending anomalies & predictions | 🔜 Planned |
 
 ---

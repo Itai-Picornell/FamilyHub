@@ -114,9 +114,7 @@ _MARK = {
 
 _REMOVE = {
     "name": "remove_shopping_item",
-    "description": (
-        "Quita un artículo de la lista. Si no tienes el id, usa antes list_shopping."
-    ),
+    "description": ("Quita un artículo de la lista. Si no tienes el id, usa antes list_shopping."),
     "input_schema": {
         "type": "object",
         "properties": {"item_id": {"type": "string", "description": "Id del artículo."}},

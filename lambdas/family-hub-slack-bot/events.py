@@ -181,9 +181,7 @@ _QUERY = {
 
 _MARK_DONE = {
     "name": "mark_event_done",
-    "description": (
-        "Marca un evento como hecho. Si no tienes el id, usa antes query_events."
-    ),
+    "description": ("Marca un evento como hecho. Si no tienes el id, usa antes query_events."),
     "input_schema": {
         "type": "object",
         "properties": {

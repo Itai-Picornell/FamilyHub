@@ -154,9 +154,7 @@ _QUERY = {
 
 _DELETE = {
     "name": "delete_expense",
-    "description": (
-        "Borra un gasto por id y fecha. Si no tienes el id, usa antes query_expenses."
-    ),
+    "description": ("Borra un gasto por id y fecha. Si no tienes el id, usa antes query_expenses."),
     "input_schema": {
         "type": "object",
         "properties": {
