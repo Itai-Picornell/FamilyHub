@@ -375,7 +375,7 @@ Budget alert guards against surprises.
 | PWA UI + Cognito login | ✅ Live |
 | `pwa-api` (read + quick-add) wired to the PWA via TanStack Query | ✅ Code complete |
 | CI/CD (OIDC, lambdas) | ✅ Live |
-| Voice notes (Amazon Transcribe) | ✅ Code complete |
+| Voice notes (Amazon Transcribe, eu-west-1) | ✅ Live |
 | Spending anomalies & predictions | 🔜 Planned |
 
 ---

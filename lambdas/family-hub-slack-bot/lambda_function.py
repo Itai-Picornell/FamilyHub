@@ -274,12 +274,11 @@ def lambda_handler(event: dict[str, Any], context: object) -> dict[str, Any]:
                 slack.send_message(channel, "🎙️ Escuchando tu nota de voz…")
                 try:
                     user_text = transcribe.transcribe_audio(*audio)[:MAX_USER_MESSAGE_CHARS]
-                except Exception as exc:
+                except Exception:
                     logger.exception("Transcription failed")
-                    # TODO: temporary — surface the reason in Slack while debugging.
                     slack.send_message(
                         channel,
-                        f"No he podido entender la nota de voz. (debug: {str(exc)[:300]})",
+                        "No he podido entender la nota de voz. ¿La repites o me lo escribes?",
                     )
                     return {"statusCode": 200, "body": ""}
                 if not user_text:
