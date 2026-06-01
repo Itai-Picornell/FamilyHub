@@ -51,6 +51,20 @@ own password on first login (`NEW_PASSWORD_REQUIRED` challenge, handled in `Logi
 Config is read from `.env` (`VITE_COGNITO_*`). These IDs are **public by design**
 (they ship in the bundle) — they are not secrets. Copy `.env.example` to `.env`.
 
+## PWA & icons (installable on mobile)
+
+The app is an installable PWA (`vite-plugin-pwa`, auto-updating service worker).
+The manifest ships maskable icons, an Apple touch icon and a branded favicon, so
+both **Android (Chrome → "Install app")** and **iOS (Safari → Share → "Add to Home
+Screen")** add it as a standalone app with the house icon.
+
+Icons live in `public/` and are generated from a single source SVG with the
+official generator — re-run only if the brand icon changes:
+
+```bash
+pnpm dlx @vite-pwa/assets-generator@latest --preset minimal-2023 public/favicon.svg
+```
+
 ## Commands
 
 ```bash
