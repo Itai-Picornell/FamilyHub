@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { Check, ShoppingCart, Trash2 } from "lucide-vue-next";
 import AppCard from "@/components/AppCard.vue";
 import AsyncBlock from "@/components/AsyncBlock.vue";
+import BaseModal from "@/components/BaseModal.vue";
 import FabButton from "@/components/FabButton.vue";
 import {
   useShopping,
@@ -10,6 +11,7 @@ import {
   useSetShoppingStatus,
   useDeleteShopping,
 } from "@/lib/queries";
+import { confirm } from "@/lib/confirm";
 import type { ShoppingItem } from "@/types";
 
 const { data: items, isPending, isError } = useShopping();
@@ -24,18 +26,27 @@ const progress = computed(() =>
   all.value.length ? Math.round((bought.value.length / all.value.length) * 100) : 0,
 );
 
+const showAdd = ref(false);
+const form = ref({ item: "", quantity: "" });
+
 function toggle(i: ShoppingItem) {
   setStatus.mutate({ id: i.id, status: i.status === "pending" ? "bought" : "pending" });
 }
 
-function remove(i: ShoppingItem) {
-  if (window.confirm(`¿Quitar "${i.item}" de la lista?`)) removeItem.mutate(i.id);
+async function remove(i: ShoppingItem) {
+  if (await confirm({ message: `¿Quitar "${i.item}" de la lista?`, confirmLabel: "Quitar", danger: true })) {
+    removeItem.mutate(i.id);
+  }
 }
 
-function onAdd() {
-  const item = window.prompt("Añadir a la compra:");
-  if (!item?.trim()) return;
-  addItem.mutate({ item: item.trim() });
+function submitAdd() {
+  if (!form.value.item.trim()) return;
+  addItem.mutate({
+    item: form.value.item.trim(),
+    quantity: form.value.quantity.trim() || undefined,
+  });
+  form.value = { item: "", quantity: "" };
+  showAdd.value = false;
 }
 </script>
 
@@ -93,7 +104,7 @@ function onAdd() {
               <button
                 type="button"
                 aria-label="Quitar"
-                class="text-slate-300 transition hover:text-danger-500 dark:text-slate-600"
+                class="text-slate-400 transition hover:text-danger-500 dark:text-slate-500"
                 @click="remove(i)"
               >
                 <Trash2 class="size-4" />
@@ -128,7 +139,7 @@ function onAdd() {
               <button
                 type="button"
                 aria-label="Quitar"
-                class="text-slate-300 transition hover:text-danger-500 dark:text-slate-600"
+                class="text-slate-400 transition hover:text-danger-500 dark:text-slate-500"
                 @click="remove(i)"
               >
                 <Trash2 class="size-4" />
@@ -140,5 +151,25 @@ function onAdd() {
     </div>
   </AsyncBlock>
 
-  <FabButton label="Añadir artículo" :disabled="addItem.isPending.value" @click="onAdd" />
+  <FabButton label="Añadir artículo" @click="showAdd = true" />
+
+  <BaseModal :open="showAdd" title="Añadir a la compra" @close="showAdd = false">
+    <form class="space-y-4" @submit.prevent="submitAdd">
+      <div>
+        <label class="field-label">Artículo</label>
+        <input v-model="form.item" class="input" placeholder="Leche" />
+      </div>
+      <div>
+        <label class="field-label">Cantidad <span class="text-slate-400">(opcional)</span></label>
+        <input v-model="form.quantity" class="input" placeholder="2 litros" />
+      </div>
+      <button
+        type="submit"
+        :disabled="!form.item.trim() || addItem.isPending.value"
+        class="w-full rounded-xl bg-brand-600 py-2.5 font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+      >
+        Añadir
+      </button>
+    </form>
+  </BaseModal>
 </template>

@@ -73,7 +73,7 @@ const donutSegments = computed(() =>
                 <span class="ml-auto tabular-nums text-slate-500 dark:text-slate-400">
                   {{ formatEur(c.cents) }}
                 </span>
-                <span class="w-9 text-right tabular-nums text-slate-400 dark:text-slate-500">
+                <span class="w-9 text-right tabular-nums text-slate-500 dark:text-slate-400">
                   {{ c.pct }}%
                 </span>
               </li>

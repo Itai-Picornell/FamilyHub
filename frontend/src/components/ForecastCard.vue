@@ -40,7 +40,7 @@ const rows = computed(() => {
         </span>
         <div>
           <h3 class="font-semibold capitalize leading-tight">Previsión {{ monthLabel }}</h3>
-          <p class="text-xs text-slate-400 dark:text-slate-500">media de tus últimos meses</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400">media de tus últimos meses</p>
         </div>
       </div>
       <span class="text-lg font-bold tabular-nums">{{ formatEur(totalCents) }}</span>

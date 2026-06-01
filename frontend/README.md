@@ -26,10 +26,15 @@ OS by default). Reusable components:
 | `Sparkline` | Generic SVG trend line (red up / green down) |
 | `CategoryIcon` | Neutral category icon in a tinted circle |
 | `DateChip` | Calendar-style day/month block for agenda items |
+| `ForecastCard` | Next-month per-category spending forecast (bars) |
 | `StatTile` | Small KPI tile |
 | `AppCard` | Base surface card |
 | `SideNav` / `BottomNav` | Desktop sidebar / mobile bottom navigation |
 | `FabButton` | Floating "+" button to add items |
+| `BaseModal` | Reusable dialog (bottom-sheet on mobile, centered on desktop) |
+| `ToastHost` | Toast notifications (`lib/toast.ts`) |
+| `ConfirmDialog` | Promise-based confirm dialog (`lib/confirm.ts`) |
+| `AsyncBlock` | Loading / error wrapper for queries |
 
 Views: Dashboard, Expenses, Calendar, Shopping, Notes.
 

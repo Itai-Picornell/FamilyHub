@@ -6,6 +6,8 @@ import { useThemeStore } from "@/stores/theme";
 import { useAuthStore } from "@/stores/auth";
 import SideNav from "@/components/SideNav.vue";
 import BottomNav from "@/components/BottomNav.vue";
+import ToastHost from "@/components/ToastHost.vue";
+import ConfirmDialog from "@/components/ConfirmDialog.vue";
 
 const theme = useThemeStore();
 const auth = useAuthStore();
@@ -79,4 +81,8 @@ onMounted(() => theme.apply());
       <BottomNav />
     </div>
   </div>
+
+  <!-- Global overlays (Teleported to body) -->
+  <ToastHost />
+  <ConfirmDialog />
 </template>

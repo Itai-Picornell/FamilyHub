@@ -7,7 +7,7 @@ defineProps<{ label: string; value: string }>();
   <div
     class="rounded-2xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-800/60"
   >
-    <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">
+    <p class="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
       {{ label }}
     </p>
     <p class="mt-1 text-lg font-bold tabular-nums sm:text-xl">{{ value }}</p>

@@ -78,7 +78,7 @@ const arcs = computed(() => {
       class="absolute inset-0 flex flex-col items-center justify-center text-center"
     >
       <span class="text-xl font-bold tabular-nums">{{ centerLabel }}</span>
-      <span v-if="centerSub" class="text-xs text-slate-400 dark:text-slate-500">{{ centerSub }}</span>
+      <span v-if="centerSub" class="text-xs text-slate-500 dark:text-slate-400">{{ centerSub }}</span>
     </div>
   </div>
 </template>

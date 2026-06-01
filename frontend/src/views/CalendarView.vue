@@ -1,36 +1,47 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { MapPin, Trash2 } from "lucide-vue-next";
 import AppCard from "@/components/AppCard.vue";
 import AsyncBlock from "@/components/AsyncBlock.vue";
+import BaseModal from "@/components/BaseModal.vue";
 import DateChip from "@/components/DateChip.vue";
 import FabButton from "@/components/FabButton.vue";
 import { useEvents, useAddEvent, useDeleteEvent } from "@/lib/queries";
+import { confirm } from "@/lib/confirm";
 import { EVENT_TYPE_LABELS } from "@/lib/format";
-import type { CalendarEvent } from "@/types";
+import type { CalendarEvent, EventType } from "@/types";
 
 const { data: events, isPending, isError } = useEvents();
 const addEvent = useAddEvent();
 const removeEvent = useDeleteEvent();
 
-// The API already returns upcoming events sorted; sort again defensively.
 const sorted = computed(() =>
   [...(events.value ?? [])].sort((a, b) => a.eventDate.localeCompare(b.eventDate)),
 );
 
-function remove(ev: CalendarEvent) {
-  if (window.confirm(`¿Borrar el evento "${ev.title}"?`)) {
+const eventTypes = Object.entries(EVENT_TYPE_LABELS) as [EventType, string][];
+
+const showAdd = ref(false);
+const today = new Date().toISOString().slice(0, 10);
+const form = ref({ title: "", eventDate: today, eventType: "otros", eventTime: "", location: "" });
+
+async function remove(ev: CalendarEvent) {
+  if (await confirm({ message: `¿Borrar el evento "${ev.title}"?`, confirmLabel: "Borrar", danger: true })) {
     removeEvent.mutate({ id: ev.id, eventDate: ev.eventDate });
   }
 }
 
-function onAdd() {
-  // TODO: swap this quick prompt for a proper modal form.
-  const title = window.prompt("Nuevo evento (título):");
-  if (!title?.trim()) return;
-  const date = window.prompt("Fecha (AAAA-MM-DD):", new Date().toISOString().slice(0, 10));
-  if (!date?.match(/^\d{4}-\d{2}-\d{2}$/)) return;
-  addEvent.mutate({ title: title.trim(), eventDate: date, eventType: "otros" });
+function submitAdd() {
+  if (!form.value.title.trim() || !form.value.eventDate) return;
+  addEvent.mutate({
+    title: form.value.title.trim(),
+    eventDate: form.value.eventDate,
+    eventType: form.value.eventType,
+    eventTime: form.value.eventTime || undefined,
+    location: form.value.location.trim() || undefined,
+  });
+  form.value = { title: "", eventDate: today, eventType: "otros", eventTime: "", location: "" };
+  showAdd.value = false;
 }
 </script>
 
@@ -50,7 +61,7 @@ function onAdd() {
           <button
             type="button"
             aria-label="Borrar evento"
-            class="shrink-0 self-start text-slate-300 transition hover:text-danger-500 dark:text-slate-600"
+            class="shrink-0 self-start text-slate-400 transition hover:text-danger-500 dark:text-slate-500"
             @click="remove(ev)"
           >
             <Trash2 class="size-4" />
@@ -73,5 +84,41 @@ function onAdd() {
     </div>
   </AsyncBlock>
 
-  <FabButton label="Añadir evento" :disabled="addEvent.isPending.value" @click="onAdd" />
+  <FabButton label="Añadir evento" @click="showAdd = true" />
+
+  <BaseModal :open="showAdd" title="Nuevo evento" @close="showAdd = false">
+    <form class="space-y-4" @submit.prevent="submitAdd">
+      <div>
+        <label class="field-label">Título</label>
+        <input v-model="form.title" class="input" placeholder="Viene Pedro a la pared" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="field-label">Fecha</label>
+          <input v-model="form.eventDate" type="date" class="input" />
+        </div>
+        <div>
+          <label class="field-label">Hora <span class="text-slate-400">(opc.)</span></label>
+          <input v-model="form.eventTime" type="time" class="input" />
+        </div>
+      </div>
+      <div>
+        <label class="field-label">Tipo</label>
+        <select v-model="form.eventType" class="input">
+          <option v-for="[value, label] in eventTypes" :key="value" :value="value">{{ label }}</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label">Lugar <span class="text-slate-400">(opcional)</span></label>
+        <input v-model="form.location" class="input" placeholder="Casa nueva" />
+      </div>
+      <button
+        type="submit"
+        :disabled="!form.title.trim() || addEvent.isPending.value"
+        class="w-full rounded-xl bg-brand-600 py-2.5 font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+      >
+        Añadir evento
+      </button>
+    </form>
+  </BaseModal>
 </template>
