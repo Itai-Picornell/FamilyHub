@@ -376,7 +376,8 @@ Budget alert guards against surprises.
 | `pwa-api` (read + quick-add) wired to the PWA via TanStack Query | ✅ Code complete |
 | CI/CD (OIDC, lambdas) | ✅ Live |
 | Voice notes (Amazon Transcribe, eu-west-1) | ✅ Live |
-| Spending anomalies & predictions | 🔜 Planned |
+| Spending predictions (per-category moving average) | ✅ Code complete |
+| Spending anomalies | 🔜 Planned |
 
 ---
 

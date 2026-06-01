@@ -61,6 +61,7 @@ export interface DashboardData {
   previousMonthTotalCents: number;
   byCategoryCents: Record<string, number>;
   predictionNextMonthCents: number;
+  predictionByCategoryCents: Record<string, number>;
   avgDailyCents: number;
   topExpenseCents: number;
   movementCount: number;

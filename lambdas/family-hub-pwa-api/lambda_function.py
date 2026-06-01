@@ -211,32 +211,41 @@ def get_dashboard() -> dict[str, Any]:
     items = query_expenses(window_start, window_end)
 
     by_month: dict[str, int] = {}
+    by_month_cat: dict[str, dict[str, int]] = {}
     for it in items:
         ym = str(it.get("expense_date", ""))[:7]  # YYYY-MM
-        by_month[ym] = by_month.get(ym, 0) + to_int(it.get("amount_cents"))
+        cents = to_int(it.get("amount_cents"))
+        cat = it.get("category", "otros")
+        by_month[ym] = by_month.get(ym, 0) + cents
+        month_cats = by_month_cat.setdefault(ym, {})
+        month_cats[cat] = month_cats.get(cat, 0) + cents
 
-    cur_key = f"{cur_y:04d}-{cur_m:02d}"
-    prev_key = f"{prev_y:04d}-{prev_m:02d}"
+    # The window's months in chronological order; the current month is last.
+    window_months = [
+        "{:04d}-{:02d}".format(*add_months(cur_y, cur_m, -back))
+        for back in range(TREND_MONTHS - 1, -1, -1)
+    ]
+    cur_key, prev_key = window_months[-1], f"{prev_y:04d}-{prev_m:02d}"
 
     cur_items = [it for it in items if str(it.get("expense_date", "")).startswith(cur_key)]
     total_cents = by_month.get(cur_key, 0)
     prev_total_cents = by_month.get(prev_key, 0)
+    by_category = by_month_cat.get(cur_key, {})
+    trend = [by_month.get(ym, 0) for ym in window_months]
 
-    by_category: dict[str, int] = {}
-    for it in cur_items:
-        cat = it.get("category", "otros")
-        by_category[cat] = by_category.get(cat, 0) + to_int(it.get("amount_cents"))
-
-    # Trend: last TREND_MONTHS months in chronological order, current month last.
-    trend: list[int] = []
-    for back in range(TREND_MONTHS - 1, -1, -1):
-        y, m = add_months(cur_y, cur_m, -back)
-        trend.append(by_month.get(f"{y:04d}-{m:02d}", 0))
-
-    # Prediction: moving average of the completed months we have data for
-    # (exclude the current partial month to avoid skew). Falls back to current.
-    completed = [c for c in trend[:-1] if c > 0]
-    prediction = round(sum(completed) / len(completed)) if completed else total_cents
+    # Prediction = per-category moving average over the completed months that have
+    # data (exclude the current partial month). The sum of categories is the total
+    # forecast, so the parts always add up to the whole.
+    active_months = [ym for ym in window_months[:-1] if by_month.get(ym, 0) > 0]
+    prediction_by_category: dict[str, int] = {}
+    if active_months:
+        n = len(active_months)
+        categories = {c for ym in active_months for c in by_month_cat.get(ym, {})}
+        for cat in categories:
+            avg = round(sum(by_month_cat.get(ym, {}).get(cat, 0) for ym in active_months) / n)
+            if avg > 0:
+                prediction_by_category[cat] = avg
+    prediction = sum(prediction_by_category.values()) if prediction_by_category else total_cents
 
     days_elapsed = now.day
     avg_daily = round(total_cents / days_elapsed) if days_elapsed else 0
@@ -250,6 +259,7 @@ def get_dashboard() -> dict[str, Any]:
         "previousMonthTotalCents": prev_total_cents,
         "byCategoryCents": by_category,
         "predictionNextMonthCents": prediction,
+        "predictionByCategoryCents": prediction_by_category,
         "avgDailyCents": avg_daily,
         "topExpenseCents": top_expense,
         "movementCount": len(cur_items),

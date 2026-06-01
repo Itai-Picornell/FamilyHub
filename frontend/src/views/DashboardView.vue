@@ -5,6 +5,7 @@ import AsyncBlock from "@/components/AsyncBlock.vue";
 import BalanceCard from "@/components/BalanceCard.vue";
 import StatTile from "@/components/StatTile.vue";
 import CategoryDonut from "@/components/CategoryDonut.vue";
+import ForecastCard from "@/components/ForecastCard.vue";
 import DateChip from "@/components/DateChip.vue";
 import { useDashboard } from "@/lib/queries";
 import { formatEur, CATEGORY_LABELS, EVENT_TYPE_LABELS } from "@/lib/format";
@@ -101,6 +102,13 @@ const donutSegments = computed(() =>
           </p>
         </AppCard>
       </div>
+
+      <!-- Previsión del próximo mes (media móvil por categoría) -->
+      <ForecastCard
+        :month-label="data.predictionMonthLabel"
+        :total-cents="data.predictionNextMonthCents"
+        :by-category-cents="data.predictionByCategoryCents"
+      />
     </div>
   </AsyncBlock>
 </template>
