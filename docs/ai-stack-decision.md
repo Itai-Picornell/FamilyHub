@@ -63,5 +63,5 @@ El objetivo de coste del proyecto entero es **<5€/mes**.
 ## Implementación
 
 - Modelo Bedrock configurado en `lambdas/family-hub-slack-bot/lambda_function.py` como `BEDROCK_MODEL_ID`.
-- Transcripción en `lambdas/family-hub-slack-bot/transcribe.py` (boto3, batch): audio → S3 `family-hub-uploads` → `StartTranscriptionJob` (`es-ES`) → poll → texto. Sin dependencias externas ni clave de OpenAI.
+- Transcripción en `lambdas/family-hub-slack-bot/transcribe.py` (boto3, batch): audio → S3 `family-hub-audio` → `StartTranscriptionJob` (`es-ES`) → poll → texto. Sin dependencias externas ni clave de OpenAI.
 - Sin abstracción / port — llamada directa al SDK. Cambiar de servicio es modificar un módulo.

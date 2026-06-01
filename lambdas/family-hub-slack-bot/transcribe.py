@@ -19,11 +19,16 @@ from functools import cache
 from typing import Any
 
 import boto3
-from shared import AWS_REGION
 
 logger = logging.getLogger()
 
-UPLOADS_BUCKET = "family-hub-uploads"
+# Amazon Transcribe is NOT available in eu-south-2 (Spain), so the transcription
+# sub-feature — and its input S3 bucket, which Transcribe requires in the SAME
+# region — live in eu-west-1 (Ireland). The rest of the app stays in eu-south-2;
+# the Lambda just makes cross-region calls (S3/Transcribe ARNs are region-agnostic).
+TRANSCRIBE_REGION = "eu-west-1"
+
+UPLOADS_BUCKET = "family-hub-audio"
 LANGUAGE_CODE = "es-ES"
 POLL_INTERVAL_SECONDS = 2
 MAX_WAIT_SECONDS = 75  # short clips finish well under this
@@ -48,12 +53,12 @@ MEDIA_FORMATS = {
 
 @cache
 def s3_client() -> Any:
-    return boto3.client("s3", region_name=AWS_REGION)
+    return boto3.client("s3", region_name=TRANSCRIBE_REGION)
 
 
 @cache
 def transcribe_client() -> Any:
-    return boto3.client("transcribe", region_name=AWS_REGION)
+    return boto3.client("transcribe", region_name=TRANSCRIBE_REGION)
 
 
 def media_format(mimetype: str) -> str | None:

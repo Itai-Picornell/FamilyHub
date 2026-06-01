@@ -45,7 +45,7 @@ Each domain exposes `TOOLS` (JSON Schemas) and `execute()`. Add a domain = new m
 
 ## Voice notes
 
-Audio messages are uploaded to the `family-hub-uploads` S3 bucket and transcribed
+Audio messages are uploaded to the `family-hub-audio` S3 bucket and transcribed
 with **Amazon Transcribe** (batch, `es-ES`) — boto3 only, no external API key. The
 recognized text then flows through the normal tool loop. Transcribe's free tier
 (60 min/month, first 12 months) covers light use.

@@ -193,12 +193,17 @@ SK = "EVENT#<event_date>#<id>"
 
 ## S3
 
-### `family-hub-uploads` (pendiente de crear)
+### `family-hub-audio`
 Bucket privado para el audio de las notas de voz (entrada de Amazon Transcribe).
-- Región `eu-south-2`, sin acceso público, cifrado en reposo (SSE-S3 por defecto).
+- **Región `eu-west-1` (Irlanda), NO `eu-south-2`.** Amazon Transcribe no está disponible
+  en `eu-south-2` (España), y exige que el bucket de entrada esté en la **misma región**
+  que el job. Por eso esta sub-función (Transcribe + su bucket) vive en `eu-west-1`; el
+  resto del proyecto sigue en `eu-south-2`.
+- Sin acceso público, cifrado en reposo (SSE-S3 por defecto).
 - **Regla de ciclo de vida**: borrar objetos con prefijo `audio/` a **1 día** (el código
   ya los borra tras transcribir; la regla es la red de seguridad).
-- Lo usa `family-hub-slack-bot` (sube el audio, lanza el job, borra el objeto).
+- Lo usa `family-hub-slack-bot` (sube el audio, lanza el job, borra el objeto), con
+  clientes boto3 apuntando a `eu-west-1` (constante `TRANSCRIBE_REGION`).
 
 ## SSM Parameter Store
 
@@ -230,7 +235,7 @@ Policy adjunta: `family-hub-dev-policy` (DynamoDB + SSM + KMS + Bedrock + STS).
 **Policy adjunta:** `family-hub-slack-bot-policy`.
 
 **Permisos extra para notas de voz (pendiente de añadir):**
-- `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` sobre `arn:aws:s3:::family-hub-uploads/*`
+- `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` sobre `arn:aws:s3:::family-hub-audio/*`
 - `transcribe:StartTranscriptionJob`, `transcribe:GetTranscriptionJob`, `transcribe:DeleteTranscriptionJob` (Resource `*` — Transcribe no soporta ARNs por recurso en estas acciones)
 - **Timeout del Lambda 120s** (la transcripción batch espera hasta ~75s).
 
