@@ -211,10 +211,7 @@ Timezone-aware cron auto-adjusts for daylight saving.
 
 ### Web layer (PWA + API + hosting)
 
-An installable **Vue 3 + TypeScript PWA**. Premium fintech UI: balance card with a
-trend **sparkline**, **donut chart** by category, KPIs, a per-category **forecast**,
-calendar agenda, shopping and notes — light/dark theme, responsive (sidebar on
-desktop, bottom nav on mobile), with modals, toasts and a reusable component library.
+An installable **Vue 3 + TypeScript PWA**  with modals, toasts and a reusable component library.
 Installable on Android (Chrome) and iOS (Safari → Add to Home Screen).
 
 **Hosting** is provisioned with **Terraform** (`infra/terraform/static-site/`):
@@ -365,21 +362,6 @@ cd lambdas/family-hub-slack-bot && zip lambda.zip *.py
 
 Most AWS infrastructure is created and documented manually in the console (a
 deliberate learning choice); only the static-site hosting is managed with Terraform.
-
----
-
-## Status
-
-| Capability | Status |
-|------------|--------|
-| Slack bot — expenses, events, shopping, notes | ✅ Live |
-| Conversation memory + receipt vision | ✅ Live |
-| Voice notes (Amazon Transcribe) | ✅ Live |
-| Scheduled reminders & weekly summary | ✅ Live |
-| PWA + Cognito login + full CRUD | ✅ Live |
-| Per-category spending forecast | ✅ Live |
-| Static-site hosting (Terraform) + CI/CD (OIDC) | ✅ Live |
-| Spending anomaly detection | 🔜 Planned |
 
 ---
 
