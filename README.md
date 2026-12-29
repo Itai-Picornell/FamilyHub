@@ -13,6 +13,9 @@
 [![Amazon Bedrock](https://img.shields.io/badge/Bedrock-Claude%20Haiku-6B4FBB?logo=anthropic&logoColor=white)](https://aws.amazon.com/bedrock/)
 [![Terraform](https://img.shields.io/badge/Terraform-IaC-7B42BC?logo=terraform&logoColor=white)](https://www.terraform.io/)
 
+> **Retired in December 2026.** Family Hub ran on AWS from May to December 2026. The code and this
+> documentation stay here as a reference. There is no live version.
+
 ---
 
 ## Table of Contents
@@ -32,7 +35,6 @@
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
 - [Local Development & Deployment](#local-development--deployment)
-- [Status](#status)
 
 ---
 
